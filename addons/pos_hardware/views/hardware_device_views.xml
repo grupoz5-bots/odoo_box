@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Tree View for Hardware Devices -->
+    <record id="view_pos_hardware_device_tree" model="ir.ui.view">
+        <field name="name">pos.hardware.device.tree</field>
+        <field name="model">pos.hardware.device</field>
+        <field name="arch" type="xml">
+            <tree string="POS Hardware Devices" decoration-success="status=='online'" decoration-danger="status=='offline'" decoration-warning="status=='error'">
+                <field name="name"/>
+                <field name="device_type" widget="badge"/>
+                <field name="hardware_model"/>
+                <field name="connection_type"/>
+                <field name="device_path"/>
+                <field name="status" widget="badge" decoration-success="status=='online'" decoration-danger="status=='offline'" decoration-warning="status=='error'"/>
+                <field name="station_id"/>
+                <field name="last_status_check"/>
+            </tree>
+        </field>
+    </record>
+
+    <!-- Form View for Hardware Devices -->
+    <record id="view_pos_hardware_device_form" model="ir.ui.view">
+        <field name="name">pos.hardware.device.form</field>
+        <field name="model">pos.hardware.device</field>
+        <field name="arch" type="xml">
+            <form string="POS Hardware Device">
+                <header>
+                    <button name="test_connectivity" string="Test Device" type="object" class="btn-primary"/>
+                    <field name="status" widget="statusbar" statusbar_visible="offline,online"/>
+                </header>
+                <sheet>
+                    <widget name="web_ribbon" title="Offline" bg_color="bg-danger" attrs="{'invisible': [('status', '!=', 'offline')]}"/>
+                    <widget name="web_ribbon" title="Online" bg_color="bg-success" attrs="{'invisible': [('status', '!=', 'online')]}"/>
+                    <widget name="web_ribbon" title="Error" bg_color="bg-warning" attrs="{'invisible': [('status', '!=', 'error')]}"/>
+
+                    <div class="oe_title">
+                        <label for="name" string="Device Name"/>
+                        <h1>
+                            <field name="name" placeholder="e.g., Main Counter Printer"/>
+                        </h1>
+                    </div>
+
+                    <group>
+                        <group name="device_info" string="Device Information">
+                            <field name="device_type" widget="radio"/>
+                            <field name="hardware_model" placeholder="e.g., 3nStar TSP100, Mettler Toledo"/>
+                            <field name="station_id" options="{'no_create': True}"/>
+                        </group>
+                        <group name="connection_info" string="Connection Information">
+                            <field name="connection_type" widget="radio"/>
+                            <field name="device_path" placeholder="e.g., /dev/ttyUSB0, USB:0x04b8:0x0202"/>
+                            <field name="status"/>
+                            <field name="last_status_check"/>
+                            <field name="active"/>
+                        </group>
+                    </group>
+
+                    <group string="Device Configuration (JSON)">
+                        <field name="config_json" widget="ace" options="{'mode': 'json'}" placeholder='{"baud_rate": 9600, "timeout": 5, "protocol": "ascii"}' nolabel="1"/>
+                    </group>
+
+                    <notebook>
+                        <page string="Configuration Help" name="config_help">
+                            <group>
+                                <div class="alert alert-info" role="alert">
+                                    <h4>Configuration Examples:</h4>
+                                    <p><strong>Printer (USB):</strong></p>
+                                    <pre>{"timeout": 5}</pre>
+
+                                    <p><strong>Scale (RS-232):</strong></p>
+                                    <pre>{"baud_rate": 9600, "timeout": 5, "protocol": "toledo"}</pre>
+
+                                    <p><strong>Scale (USB HID):</strong></p>
+                                    <pre>{"protocol": "generic_hid", "vendor_id": "0x1234", "product_id": "0x5678"}</pre>
+
+                                    <p><strong>Network Printer:</strong></p>
+                                    <pre>{"host": "192.168.1.200", "port": 9100, "timeout": 10}</pre>
+                                </div>
+                            </group>
+                        </page>
+                        <page string="Device Paths Reference" name="device_paths">
+                            <group>
+                                <div class="alert alert-info" role="alert">
+                                    <h4>Device Path Examples:</h4>
+                                    <p><strong>USB Serial (RS-232 adapter):</strong> /dev/ttyUSB0, /dev/ttyUSB1</p>
+                                    <p><strong>USB HID:</strong> USB:0x04b8:0x0202 (Vendor:Product ID)</p>
+                                    <p><strong>Network:</strong> 192.168.1.100</p>
+                                    <p><strong>CUPS:</strong> Name of CUPS printer queue</p>
+
+                                    <h4>Finding Device Paths:</h4>
+                                    <pre>lsusb                    # List USB devices
+ls -la /dev/ttyUSB*     # List serial ports
+lpstat -p -d            # List CUPS printers</pre>
+                                </div>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+                <div class="oe_chatter">
+                    <field name="message_follower_ids"/>
+                    <field name="message_ids"/>
+                </div>
+            </form>
+        </field>
+    </record>
+
+    <!-- Search View for Hardware Devices -->
+    <record id="view_pos_hardware_device_search" model="ir.ui.view">
+        <field name="name">pos.hardware.device.search</field>
+        <field name="model">pos.hardware.device</field>
+        <field name="arch" type="xml">
+            <search string="Search Hardware Devices">
+                <field name="name"/>
+                <field name="hardware_model"/>
+                <field name="device_path"/>
+                <field name="station_id"/>
+                <separator/>
+                <filter string="Printers" name="filter_printers" domain="[('device_type', '=', 'printer')]"/>
+                <filter string="Scales" name="filter_scales" domain="[('device_type', '=', 'scale')]"/>
+                <separator/>
+                <filter string="Online" name="filter_online" domain="[('status', '=', 'online')]"/>
+                <filter string="Offline" name="filter_offline" domain="[('status', '=', 'offline')]"/>
+                <filter string="Error" name="filter_error" domain="[('status', '=', 'error')]"/>
+                <separator/>
+                <filter string="Assigned to Station" name="filter_assigned" domain="[('station_id', '!=', False)]"/>
+                <filter string="Unassigned" name="filter_unassigned" domain="[('station_id', '=', False)]"/>
+                <separator/>
+                <filter string="Archived" name="inactive" domain="[('active', '=', False)]"/>
+                <group expand="0" string="Group By">
+                    <filter string="Device Type" name="group_by_type" context="{'group_by': 'device_type'}"/>
+                    <filter string="Connection Type" name="group_by_connection" context="{'group_by': 'connection_type'}"/>
+                    <filter string="Station" name="group_by_station" context="{'group_by': 'station_id'}"/>
+                    <filter string="Status" name="group_by_status" context="{'group_by': 'status'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <!-- Action for Hardware Devices -->
+    <record id="action_pos_hardware_device" model="ir.actions.act_window">
+        <field name="name">Hardware Devices</field>
+        <field name="res_model">pos.hardware.device</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">
+                Add your first hardware device
+            </p>
+            <p>
+                Hardware devices are printers and scales that can be assigned to stations.
+                Configure the device type, connection method, and device path.
+            </p>
+        </field>
+    </record>
+
+    <!-- Action for Print Jobs -->
+    <record id="action_pos_hardware_print_job" model="ir.actions.act_window">
+        <field name="name">Print Jobs</field>
+        <field name="res_model">pos.hardware.print_job</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{}</field>
+    </record>
+
+    <!-- Action for Webhook Logs -->
+    <record id="action_pos_hardware_webhook_log" model="ir.actions.act_window">
+        <field name="name">Webhook Logs</field>
+        <field name="res_model">pos.hardware.webhook_log</field>
+        <field name="view_mode">tree,form</field>
+        <field name="context">{}</field>
+    </record>
+
+    <!-- Menu Items -->
+    <menuitem id="menu_pos_hardware_devices"
+        name="Devices"
+        parent="menu_pos_hardware_root"
+        action="action_pos_hardware_device"
+        sequence="20"/>
+
+    <menuitem id="menu_pos_hardware_print_jobs"
+        name="Print Jobs"
+        parent="menu_pos_hardware_root"
+        action="action_pos_hardware_print_job"
+        sequence="30"/>
+
+    <menuitem id="menu_pos_hardware_webhook_logs"
+        name="Webhook Logs"
+        parent="menu_pos_hardware_root"
+        action="action_pos_hardware_webhook_log"
+        sequence="40"/>
+</odoo>

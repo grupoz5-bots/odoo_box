@@ -1,0 +1,12 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_pos_hardware_device_user,pos.hardware.device user,model_pos_hardware_device,point_of_sale.group_pos_user,1,1,1,0
+access_pos_hardware_device_manager,pos.hardware.device manager,model_pos_hardware_device,point_of_sale.group_pos_manager,1,1,1,1
+access_pos_hardware_station_user,pos.hardware.station user,model_pos_hardware_station,point_of_sale.group_pos_user,1,1,1,0
+access_pos_hardware_station_manager,pos.hardware.station manager,model_pos_hardware_station,point_of_sale.group_pos_manager,1,1,1,1
+access_pos_hardware_webhook_log_user,pos.hardware.webhook_log user,model_pos_hardware_webhook_log,point_of_sale.group_pos_user,1,0,0,0
+access_pos_hardware_webhook_log_manager,pos.hardware.webhook_log manager,model_pos_hardware_webhook_log,point_of_sale.group_pos_manager,1,1,1,1
+access_pos_hardware_print_job_user,pos.hardware.print_job user,model_pos_hardware_print_job,point_of_sale.group_pos_user,1,1,1,0
+access_pos_hardware_print_job_manager,pos.hardware.print_job manager,model_pos_hardware_print_job,point_of_sale.group_pos_manager,1,1,1,1
+access_pos_hardware_device_public,pos.hardware.device public,model_pos_hardware_device,base.group_public,1,0,0,0
+access_pos_hardware_station_public,pos.hardware.station public,model_pos_hardware_station,base.group_public,1,0,0,0
+access_pos_hardware_print_job_public,pos.hardware.print_job public,model_pos_hardware_print_job,base.group_public,1,0,0,0

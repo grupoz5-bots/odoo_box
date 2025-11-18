@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mkdir:*)",
+      "Bash(uv:*)",
+      "Bash(find:*)",
+      "Bash(mv:*)",
+      "Bash(grep:*)",
+      "Bash(npm:*)",
+      "Bash(ls:*)",
+      "Bash(cp:*)",
+      "Write",
+      "Edit",
+      "Bash(chmod:*)",
+      "Bash(touch:*)",
+      "Bash(git commit:*)",
+      "Bash(pnpm:*)"
+    ],
+    "deny": []
+  },
+  "model": "sonnet",
+  "hooks": {
+  },
+  "feedbackSurveyState": {
+    "lastShownTime": 1754323666090
+  },
+  "$schema": "https://json.schemastore.org/claude-code-settings.json"
+}
