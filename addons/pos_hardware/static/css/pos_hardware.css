@@ -1,0 +1,216 @@
+/* POS Hardware Integration Styles */
+
+/* Weight Popup */
+.weight-popup {
+    min-width: 500px;
+    max-width: 600px;
+}
+
+.weight-popup .weight-reading-container {
+    padding: 20px;
+}
+
+.weight-popup .product-info {
+    background-color: #f8f9fa;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.weight-popup .weight-display {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    padding: 40px;
+    border-radius: 12px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.weight-popup .weight-value h1 {
+    color: white;
+    font-weight: 700;
+    font-size: 4rem;
+    margin: 0;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+}
+
+.weight-popup .weight-status p {
+    color: white;
+    font-size: 1.1rem;
+    margin: 0;
+    font-weight: 500;
+}
+
+.weight-popup .weight-status .text-success {
+    color: #d4edda !important;
+}
+
+.weight-popup .weight-status .text-warning {
+    color: #fff3cd !important;
+}
+
+.weight-popup .weight-status .text-muted {
+    color: rgba(255, 255, 255, 0.7) !important;
+}
+
+.weight-popup .instructions {
+    padding: 15px;
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    margin-top: 20px;
+}
+
+.weight-popup .instructions p {
+    margin: 5px 0;
+    font-size: 0.95rem;
+}
+
+.weight-popup .popup-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 15px 20px;
+    background-color: #f8f9fa;
+    border-top: 1px solid #dee2e6;
+}
+
+.weight-popup .button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 6px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.weight-popup .btn-primary {
+    background-color: #667eea;
+    color: white;
+}
+
+.weight-popup .btn-primary:hover:not(:disabled) {
+    background-color: #5568d3;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+}
+
+.weight-popup .btn-primary:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.weight-popup .btn-secondary {
+    background-color: #6c757d;
+    color: white;
+}
+
+.weight-popup .btn-secondary:hover {
+    background-color: #5a6268;
+}
+
+/* Device Status Widget */
+.device-status-widget {
+    padding: 8px 15px;
+    background-color: rgba(255, 255, 255, 0.95);
+    border-radius: 8px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.device-status-widget .station-info .badge {
+    font-size: 0.9rem;
+    padding: 6px 12px;
+    font-weight: 500;
+}
+
+.device-status-widget .device-status {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+}
+
+.device-status-widget .device-status span {
+    font-size: 1.2rem;
+}
+
+.device-status-widget .device-status small {
+    font-size: 0.75rem;
+    color: #6c757d;
+    font-weight: 500;
+}
+
+.device-status-widget button {
+    padding: 5px 10px;
+    font-size: 0.85rem;
+    border-radius: 4px;
+    transition: all 0.2s;
+}
+
+.device-status-widget button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+}
+
+/* Status Icons */
+.status-icon-online {
+    color: #28a745;
+}
+
+.status-icon-offline {
+    color: #dc3545;
+}
+
+.status-icon-error {
+    color: #ffc107;
+}
+
+.status-icon-unknown {
+    color: #6c757d;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .weight-popup {
+        min-width: 90vw;
+    }
+
+    .weight-popup .weight-value h1 {
+        font-size: 3rem;
+    }
+
+    .device-status-widget {
+        padding: 5px 10px;
+    }
+
+    .device-status-widget .station-info .badge {
+        font-size: 0.8rem;
+        padding: 4px 8px;
+    }
+}
+
+/* Animation for weight stability */
+@keyframes pulse-success {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.8;
+    }
+}
+
+.weight-popup .weight-status .text-success {
+    animation: pulse-success 2s ease-in-out infinite;
+}
+
+/* Loading spinner */
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}

@@ -46,7 +46,9 @@ Technical Stack:
     ],
     'assets': {
         'point_of_sale._assets_pos': [
+            'pos_hardware/static/css/pos_hardware.css',
             'pos_hardware/static/js/pos_hardware_client.js',
+            'pos_hardware/static/xml/pos_hardware.xml',
         ],
     },
     'external_dependencies': {
