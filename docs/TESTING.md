@@ -113,9 +113,104 @@ Total: ~1,630 lines of test code
   - Weight from Station B: ❌ REJECTED
 - ✅ Station switching workflow (shift changes)
 
+---
+
 ## Running Tests
 
-### Run All Tests
+### Docker-Based Testing (Recommended)
+
+The easiest and most reliable way to run tests is using Docker. This provides a clean, isolated environment with all dependencies.
+
+#### Quick Start
+
+```bash
+# Run all tests (60 tests)
+./test.sh
+
+# Run specific test module
+./test.sh pos_hardware.test_models
+
+# Run specific test class
+./test.sh pos_hardware.TestPrintJob
+
+# Run single test method
+./test.sh pos_hardware.TestPrintJob.test_fifo_ordering
+```
+
+#### Setup (First Time)
+
+**1. Files are already created:**
+- `Dockerfile.test` - Odoo 18 image with python-escpos
+- `docker-compose.test.yml` - PostgreSQL + Odoo test stack
+- `test.sh` - Automated test runner
+
+**2. Build test image:**
+```bash
+docker build -f Dockerfile.test -t odoo-pos-hardware:test .
+```
+
+**3. Run tests:**
+```bash
+./test.sh
+```
+
+#### Manual Docker Commands
+
+**Run all tests:**
+```bash
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  odoo --test-enable --stop-after-init -i pos_hardware -d test_pos_hardware
+```
+
+**Run specific test tags:**
+```bash
+# Models only
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  odoo --test-enable --test-tags pos_hardware.test_models \
+  --stop-after-init -i pos_hardware -d test_pos_hardware
+
+# Cross-station prevention only
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  odoo --test-enable --test-tags pos_hardware.test_cross_station_prevention \
+  --stop-after-init -i pos_hardware -d test_pos_hardware
+```
+
+**Run with verbose logging:**
+```bash
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  odoo --test-enable --log-level=test:DEBUG \
+  --stop-after-init -i pos_hardware -d test_pos_hardware
+```
+
+#### Clean Up Docker Environment
+
+```bash
+# Remove containers and volumes
+docker-compose -f docker-compose.test.yml down -v
+
+# Remove test image (optional)
+docker rmi odoo-pos-hardware:test
+
+# Clean all Docker resources
+docker system prune -a
+```
+
+#### Docker Testing Benefits
+
+✅ **No local Odoo installation required**  
+✅ **Clean environment every run** (no database pollution)  
+✅ **All dependencies included** (python-escpos automatically installed)  
+✅ **Easy CI/CD integration** (works in GitHub Actions, GitLab CI)  
+✅ **Isolated from production** (separate ports: 8070 for tests, 5433 for PostgreSQL)  
+✅ **Reproducible results** (same environment every time)
+
+---
+
+### Local Installation Testing
+
+If you prefer running tests on a local Odoo installation:
+
+#### Run All Tests
 
 ```bash
 ./odoo-bin -c odoo.conf -d test_database \
@@ -124,7 +219,7 @@ Total: ~1,630 lines of test code
     -i pos_hardware
 ```
 
-### Run Specific Test Module
+#### Run Specific Test Module
 
 ```bash
 # Models only
@@ -148,7 +243,7 @@ Total: ~1,630 lines of test code
     --test-tags pos_hardware.test_cross_station_prevention
 ```
 
-### Run Specific Test Class
+#### Run Specific Test Class
 
 ```bash
 ./odoo-bin -c odoo.conf -d test_database \
@@ -156,7 +251,7 @@ Total: ~1,630 lines of test code
     --test-tags pos_hardware.TestCrossStationPrevention
 ```
 
-### Run with Verbose Output
+#### Run with Verbose Output
 
 ```bash
 ./odoo-bin -c odoo.conf -d test_database \
@@ -165,7 +260,7 @@ Total: ~1,630 lines of test code
     -i pos_hardware
 ```
 
-## Test Database Setup
+#### Test Database Setup
 
 For isolated testing, use a dedicated test database:
 
@@ -187,6 +282,8 @@ createdb test_pos_hardware
 # Drop test database when done
 dropdb test_pos_hardware
 ```
+
+---
 
 ## Critical Test Scenarios
 
@@ -246,6 +343,8 @@ assert "Duplicate" in response2.message
 assert count_logs('uuid-123') == 1
 ```
 
+---
+
 ## Test Coverage Report
 
 | Component | Tests | Coverage |
@@ -256,9 +355,57 @@ assert count_logs('uuid-123') == 1
 | **Cross-Station** | 9 tests | Session binding, prevention logic |
 | **Total** | **60 tests** | All critical paths covered |
 
+---
+
 ## Continuous Integration
 
-For CI/CD pipelines, use:
+### GitHub Actions Example
+
+Create `.github/workflows/test.yml`:
+
+```yaml
+name: Tests
+
+on: [push, pull_request]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: odoo
+          POSTGRES_PASSWORD: odoo
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Build test image
+        run: docker build -f Dockerfile.test -t odoo-test .
+      
+      - name: Run tests
+        run: |
+          docker run --rm \
+            --network host \
+            -v $(pwd)/addons/pos_hardware:/mnt/extra-addons/pos_hardware \
+            -e HOST=localhost \
+            -e USER=odoo \
+            -e PASSWORD=odoo \
+            odoo-test \
+            odoo --test-enable --stop-after-init -i pos_hardware -d test_pos_hardware
+```
+
+### Shell Script for CI
 
 ```bash
 #!/bin/bash
@@ -266,27 +413,83 @@ For CI/CD pipelines, use:
 
 set -e
 
-# Create test DB
-createdb test_pos_hardware
+# Use Docker-based testing
+docker build -f Dockerfile.test -t odoo-test .
+docker-compose -f docker-compose.test.yml down -v
+docker-compose -f docker-compose.test.yml run --rm odoo \
+    odoo --test-enable --stop-after-init --log-level=test:INFO \
+    -i pos_hardware -d test_pos_hardware
 
-# Run tests with coverage
-./odoo-bin -c odoo.conf -d test_pos_hardware \
-    --test-enable \
-    --stop-after-init \
-    --log-level=test:INFO \
-    -i pos_hardware
+EXIT_CODE=$?
+docker-compose -f docker-compose.test.yml down -v
 
-# Check exit code
-if [ $? -eq 0 ]; then
+if [ $EXIT_CODE -eq 0 ]; then
     echo "✅ All tests passed"
-    dropdb test_pos_hardware
     exit 0
 else
     echo "❌ Tests failed"
-    dropdb test_pos_hardware
     exit 1
 fi
 ```
+
+---
+
+## Debugging Failed Tests
+
+### Docker Debugging
+
+**View detailed test output:**
+```bash
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  odoo --test-enable --log-level=test:DEBUG \
+  --log-handler=odoo.addons.pos_hardware:DEBUG \
+  -i pos_hardware -d test_pos_hardware
+```
+
+**Interactive shell in container:**
+```bash
+# Start shell
+docker-compose -f docker-compose.test.yml run --rm odoo bash
+
+# Inside container
+odoo --test-enable --stop-after-init -i pos_hardware -d test_pos_hardware
+
+# Or use Odoo shell
+odoo shell -d test_pos_hardware
+>>> env['pos.hardware.print_job'].search([])
+```
+
+**Check database state:**
+```bash
+docker-compose -f docker-compose.test.yml exec postgres \
+  psql -U odoo -d test_pos_hardware \
+  -c "SELECT * FROM pos_hardware_print_job ORDER BY created_at;"
+```
+
+### Local Debugging
+
+**View test output:**
+```bash
+./odoo-bin -c odoo.conf -d test_database \
+    --test-enable \
+    --log-level=test:DEBUG \
+    --log-handler=odoo.addons.pos_hardware:DEBUG \
+    -i pos_hardware
+```
+
+**Run single test method:**
+```bash
+./odoo-bin -c odoo.conf -d test_database \
+    --test-enable \
+    --test-tags pos_hardware.TestPrintJob.test_fifo_ordering
+```
+
+**Check test database state:**
+```bash
+psql test_database -c "SELECT * FROM pos_hardware_print_job ORDER BY created_at;"
+```
+
+---
 
 ## Known Test Limitations
 
@@ -294,6 +497,8 @@ fi
 2. **No bus notifications**: Tests don't verify real-time bus messages to POS UI
 3. **No JavaScript tests**: Frontend components not covered (requires QUnit/JS test framework)
 4. **No PyWebDriver tests**: Station-side software tested separately
+
+---
 
 ## Manual Testing Checklist
 
@@ -310,31 +515,60 @@ After automated tests pass, perform manual testing:
 
 See [TASK.md](../TASK.md) Module 1G.3 for complete manual test checklist.
 
-## Debugging Failed Tests
+---
 
-### View test output
+## Troubleshooting
 
+### Common Docker Issues
+
+**Issue: Module not found**
 ```bash
-./odoo-bin -c odoo.conf -d test_database \
-    --test-enable \
-    --log-level=test:DEBUG \
-    --log-handler=odoo.addons.pos_hardware:DEBUG \
-    -i pos_hardware
+# Check volume mounting
+docker-compose -f docker-compose.test.yml run --rm odoo ls /mnt/extra-addons/pos_hardware
+
+# Should show: __init__.py, __manifest__.py, models/, controllers/, etc.
 ```
 
-### Run single test method
-
+**Issue: python-escpos not installed**
 ```bash
-./odoo-bin -c odoo.conf -d test_database \
-    --test-enable \
-    --test-tags pos_hardware.TestPrintJob.test_fifo_ordering
+# Verify in container
+docker-compose -f docker-compose.test.yml run --rm odoo \
+  python3 -c "import escpos; print(escpos.__version__)"
+
+# If fails, rebuild image
+docker build -f Dockerfile.test -t odoo-pos-hardware:test .
 ```
 
-### Check test database state
-
+**Issue: Database permission errors**
 ```bash
-psql test_database -c "SELECT * FROM pos_hardware_print_job ORDER BY created_at;"
+# Clean volumes completely
+docker-compose -f docker-compose.test.yml down -v
+docker volume prune -f
 ```
+
+**Issue: Port conflicts**
+```bash
+# Check if ports 8070 or 5433 are in use
+netstat -tulpn | grep -E '8070|5433'
+
+# Stop conflicting services or change ports in docker-compose.test.yml
+```
+
+### Common Test Failures
+
+**FIFO order violation:**
+- Check system clock synchronization
+- Ensure `time.sleep()` between job creation in tests
+
+**Cross-station rejection not working:**
+- Verify session binding in `hardware_station.py`
+- Check webhook validation logic in `webhook.py`
+
+**Webhook deduplication failing:**
+- Ensure UUID is truly unique (use `uuid.uuid4()`)
+- Check `webhook_log.py` duplicate detection logic
+
+---
 
 ## Next Steps
 

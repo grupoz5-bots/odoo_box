@@ -1,0 +1,12 @@
+FROM odoo:18.0
+
+# Install python-escpos dependency for pos_hardware module
+USER root
+RUN pip3 install --no-cache-dir python-escpos>=3.0
+
+# Switch back to odoo user
+USER odoo
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+  CMD curl -f http://localhost:8069/web/health || exit 1
