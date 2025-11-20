@@ -1,0 +1,18 @@
+FROM odoo:18.0
+
+USER root
+
+# Install uv (fast Python package installer)
+ADD --chmod=755 https://astral.sh/uv/install.sh /install.sh
+RUN /install.sh && rm /install.sh
+
+# Install python-escpos for ESC/POS receipt generation
+RUN /root/.local/bin/uv pip install --python /usr/bin/python3 \
+    --break-system-packages python-escpos>=3.0
+
+# Switch back to odoo user
+USER odoo
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=40s --retries=3 \
+  CMD curl -f http://localhost:8069/web/health || exit 1

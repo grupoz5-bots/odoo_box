@@ -1,0 +1,42 @@
+[Unit]
+Description=Odoo Print Service - POS Hardware Polling Service
+Documentation=https://github.com/yourusername/odoo_box
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=odoo-print
+Group=odoo-print
+WorkingDirectory=/var/lib/odoo-print-service
+
+# Service executable
+ExecStart=/usr/bin/python3 /usr/local/bin/odoo_print_service.py
+
+# Environment
+Environment="ODOO_PRINT_CONFIG=/etc/odoo-print-service/config.json"
+
+# Restart policy
+Restart=always
+RestartSec=10
+StartLimitBurst=5
+StartLimitIntervalSec=300
+
+# Security hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/odoo-print-service /var/log/odoo-print-service
+
+# Resource limits
+MemoryMax=256M
+TasksMax=10
+
+# Logging
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=odoo-print-service
+
+[Install]
+WantedBy=multi-user.target

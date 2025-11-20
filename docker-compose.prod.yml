@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:15
+    container_name: odoo_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-12345678}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - odoo-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  odoo:
+    build:
+      context: .
+      dockerfile: Dockerfile.production
+    container_name: odoo_app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      HOST: postgres
+      USER: odoo
+      PASSWORD: ${POSTGRES_PASSWORD:-12345678}
+      # Production settings
+      LIMIT_MEMORY_HARD: 2684354560
+      LIMIT_MEMORY_SOFT: 2147483648
+      LIMIT_TIME_CPU: 60
+      LIMIT_TIME_REAL: 120
+      LIST_DB: "False"  # Disable database manager in production
+      WORKERS: 4  # Adjust based on CPU cores (2 * cores + 1)
+    volumes:
+      # Mount pos_hardware module
+      - ./addons/pos_hardware:/mnt/extra-addons/pos_hardware:ro
+      # Persistent data
+      - odoo-data:/var/lib/odoo
+      # Optional: custom config (create odoo.conf if needed)
+      # - ./odoo.conf:/etc/odoo/odoo.conf:ro
+    ports:
+      - "8069:8069"  # HTTP (use nginx for HTTPS)
+      - "8072:8072"  # Longpolling
+    networks:
+      - odoo-network
+
+networks:
+  odoo-network:
+    driver: bridge
+
+volumes:
+  postgres-data:
+  odoo-data:
