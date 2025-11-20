@@ -304,8 +304,8 @@ class PosHardwareWebhookController(http.Controller):
             dict: {"acknowledged": true}
         """
         try:
-            data = request.jsonrequest
-            webhook_uuid = data.get('webhook_uuid')
+            # For type='json' routes, params are in kwargs, not request.jsonrequest
+            webhook_uuid = kwargs.get('webhook_uuid')
 
             if not webhook_uuid:
                 return {
@@ -327,7 +327,7 @@ class PosHardwareWebhookController(http.Controller):
                 }
 
             # Find print job
-            job_uuid = data.get('job_id')
+            job_uuid = kwargs.get('job_id')
             PrintJob = request.env['pos.hardware.print_job'].sudo()
             job = PrintJob.search([
                 ('job_uuid', '=', job_uuid),
@@ -342,8 +342,8 @@ class PosHardwareWebhookController(http.Controller):
                 }
 
             # Update job status
-            result_status = data.get('status')
-            message = data.get('message', '')
+            result_status = kwargs.get('status')
+            message = kwargs.get('message', '')
 
             if result_status == 'printed':
                 job.mark_printed()
@@ -357,7 +357,7 @@ class PosHardwareWebhookController(http.Controller):
                 station_id=station_id,
                 event_type='print_result',
                 webhook_uuid=webhook_uuid,
-                payload=json.dumps(data),
+                payload=json.dumps(kwargs),
                 processed=True
             )
 

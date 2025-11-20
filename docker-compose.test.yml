@@ -1,4 +1,3 @@
-version: '3.8'
 
 services:
   postgres:
@@ -10,7 +9,7 @@ services:
     volumes:
       - postgres-test-data:/var/lib/postgresql/data
     ports:
-      - "5433:5432"  # Use different port to avoid conflicts with existing PostgreSQL
+      - "5434:5432"  # Use different port to avoid conflicts with existing PostgreSQL
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U odoo"]
       interval: 10s
@@ -30,8 +29,8 @@ services:
       PASSWORD: odoo
       DB_NAME: postgres
     volumes:
-      # Mount pos_hardware module as read-only
-      - ./addons/pos_hardware:/mnt/extra-addons/pos_hardware:ro
+      # Mount pos_hardware module
+      - ./addons/pos_hardware:/mnt/extra-addons/pos_hardware
       # Persist Odoo data (optional, can be removed for cleaner runs)
       - odoo-test-data:/var/lib/odoo
     ports:

@@ -228,7 +228,7 @@ class PosHardwareStation(models.Model):
         Test connectivity to PyWebDriver instance.
 
         Returns:
-            dict: Test result with success status and message
+            dict: Odoo action to display notification
         """
         self.ensure_one()
         try:
@@ -242,22 +242,122 @@ class PosHardwareStation(models.Model):
                     'last_heartbeat': fields.Datetime.now(),
                 })
                 return {
-                    'success': True,
-                    'message': 'Station is online and responding',
-                    'data': response.json() if response.headers.get('content-type') == 'application/json' else {}
+                    'type': 'ir.actions.client',
+                    'tag': 'display_notification',
+                    'params': {
+                        'title': 'Connection Successful',
+                        'message': f'Station {self.name} is online and responding',
+                        'type': 'success',
+                        'sticky': False,
+                    }
                 }
             else:
                 self.write({'status': 'error'})
                 return {
-                    'success': False,
-                    'message': f'Station returned status code {response.status_code}'
+                    'type': 'ir.actions.client',
+                    'tag': 'display_notification',
+                    'params': {
+                        'title': 'Connection Error',
+                        'message': f'Station returned status code {response.status_code}. Make sure PyWebDriver has a /status endpoint.',
+                        'type': 'warning',
+                        'sticky': True,
+                    }
                 }
         except requests.exceptions.RequestException as e:
             self.write({'status': 'offline'})
             _logger.warning(f"Connectivity test failed for station {self.name}: {str(e)}")
             return {
-                'success': False,
-                'message': f'Connection failed: {str(e)}'
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'title': 'Connection Failed',
+                    'message': f'Cannot reach station at {self.station_url}: {str(e)}',
+                    'type': 'danger',
+                    'sticky': True,
+                }
+            }
+
+    def test_print(self):
+        """
+        Create a test print job for this station.
+
+        Returns:
+            dict: Odoo action to display notification
+        """
+        self.ensure_one()
+
+        if not self.printer_device_id:
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'title': 'No Printer',
+                    'message': f'Station {self.name} has no printer assigned',
+                    'type': 'warning',
+                    'sticky': True,
+                }
+            }
+
+        try:
+            # Import here to avoid circular dependencies
+            from ..drivers.escpos_generator import EscposReceiptGenerator
+            import base64
+
+            # Generate test receipt
+            gen = EscposReceiptGenerator()
+            receipt = gen.reset()
+            receipt += gen.text('TEST RECEIPT', align='center', bold=True, double_height=True)
+            receipt += gen.newline(2)
+            receipt += gen.text(f'Station: {self.name}', align='center')
+            receipt += gen.newline()
+            receipt += gen.text(f'Printer: {self.printer_device_id.name}', align='center')
+            receipt += gen.newline(2)
+            receipt += gen.line('=')
+            receipt += gen.text('This is a test receipt.', align='center')
+            receipt += gen.newline()
+            receipt += gen.text('If you can read this, the printer is working!', align='center')
+            receipt += gen.newline()
+            receipt += gen.line('=')
+            receipt += gen.newline()
+            receipt += gen.text('Odoo POS Hardware Module', align='center')
+            receipt += gen.newline()
+            receipt += gen.cut()
+
+            # Base64 encode
+            receipt_base64 = base64.b64encode(receipt).decode('utf-8')
+
+            # Create print job
+            PrintJob = self.env['pos.hardware.print_job']
+            job = PrintJob.create({
+                'station_id': self.id,
+                'receipt_data_base64': receipt_base64,
+                'copies': 1,
+            })
+
+            _logger.info(f"Test receipt job {job.job_uuid} created for station {self.name}")
+
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'title': 'Test Print Queued',
+                    'message': f'Test receipt created (Job: {job.job_uuid}). PyWebDriver will print it shortly.',
+                    'type': 'success',
+                    'sticky': False,
+                }
+            }
+
+        except Exception as e:
+            _logger.error(f"Test print error for station {self.name}: {str(e)}", exc_info=True)
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {
+                    'title': 'Test Print Failed',
+                    'message': f'Error creating test print job: {str(e)}',
+                    'type': 'danger',
+                    'sticky': True,
+                }
             }
 
     def get_device_config(self):

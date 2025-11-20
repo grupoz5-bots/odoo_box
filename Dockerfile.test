@@ -2,7 +2,13 @@ FROM odoo:18.0
 
 # Install python-escpos dependency for pos_hardware module
 USER root
-RUN pip3 install --no-cache-dir python-escpos>=3.0
+
+# Install uv (fast Python package installer)
+ADD --chmod=755 https://astral.sh/uv/install.sh /install.sh
+RUN /install.sh && rm /install.sh
+
+# Install python-escpos using uv (bypass PEP 668 for Docker environment)
+RUN /root/.local/bin/uv pip install --python /usr/bin/python3 --break-system-packages python-escpos
 
 # Switch back to odoo user
 USER odoo

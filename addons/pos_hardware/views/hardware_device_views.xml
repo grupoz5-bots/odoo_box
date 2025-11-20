@@ -5,7 +5,7 @@
         <field name="name">pos.hardware.device.tree</field>
         <field name="model">pos.hardware.device</field>
         <field name="arch" type="xml">
-            <tree string="POS Hardware Devices" decoration-success="status=='online'" decoration-danger="status=='offline'" decoration-warning="status=='error'">
+            <list string="POS Hardware Devices" decoration-success="status=='online'" decoration-danger="status=='offline'" decoration-warning="status=='error'">
                 <field name="name"/>
                 <field name="device_type" widget="badge"/>
                 <field name="hardware_model"/>
@@ -14,7 +14,7 @@
                 <field name="status" widget="badge" decoration-success="status=='online'" decoration-danger="status=='offline'" decoration-warning="status=='error'"/>
                 <field name="station_id"/>
                 <field name="last_status_check"/>
-            </tree>
+            </list>
         </field>
     </record>
 
@@ -29,9 +29,9 @@
                     <field name="status" widget="statusbar" statusbar_visible="offline,online"/>
                 </header>
                 <sheet>
-                    <widget name="web_ribbon" title="Offline" bg_color="bg-danger" attrs="{'invisible': [('status', '!=', 'offline')]}"/>
-                    <widget name="web_ribbon" title="Online" bg_color="bg-success" attrs="{'invisible': [('status', '!=', 'online')]}"/>
-                    <widget name="web_ribbon" title="Error" bg_color="bg-warning" attrs="{'invisible': [('status', '!=', 'error')]}"/>
+                    <widget name="web_ribbon" title="Offline" bg_color="bg-danger" invisible="status != 'offline'"/>
+                    <widget name="web_ribbon" title="Online" bg_color="bg-success" invisible="status != 'online'"/>
+                    <widget name="web_ribbon" title="Error" bg_color="bg-warning" invisible="status != 'error'"/>
 
                     <div class="oe_title">
                         <label for="name" string="Device Name"/>
@@ -56,7 +56,7 @@
                     </group>
 
                     <group string="Device Configuration (JSON)">
-                        <field name="config_json" widget="ace" options="{'mode': 'json'}" placeholder='{"baud_rate": 9600, "timeout": 5, "protocol": "ascii"}' nolabel="1"/>
+                        <field name="config_json" widget="ace" options="{'language': 'json'}" placeholder='{"baud_rate": 9600, "timeout": 5, "protocol": "ascii"}' nolabel="True"/>
                     </group>
 
                     <notebook>
@@ -96,10 +96,6 @@ lpstat -p -d            # List CUPS printers</pre>
                         </page>
                     </notebook>
                 </sheet>
-                <div class="oe_chatter">
-                    <field name="message_follower_ids"/>
-                    <field name="message_ids"/>
-                </div>
             </form>
         </field>
     </record>
@@ -140,7 +136,7 @@ lpstat -p -d            # List CUPS printers</pre>
     <record id="action_pos_hardware_device" model="ir.actions.act_window">
         <field name="name">Hardware Devices</field>
         <field name="res_model">pos.hardware.device</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
         <field name="context">{}</field>
         <field name="help" type="html">
             <p class="o_view_nocontent_smiling_face">
@@ -157,7 +153,7 @@ lpstat -p -d            # List CUPS printers</pre>
     <record id="action_pos_hardware_print_job" model="ir.actions.act_window">
         <field name="name">Print Jobs</field>
         <field name="res_model">pos.hardware.print_job</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
         <field name="context">{}</field>
     </record>
 
@@ -165,7 +161,7 @@ lpstat -p -d            # List CUPS printers</pre>
     <record id="action_pos_hardware_webhook_log" model="ir.actions.act_window">
         <field name="name">Webhook Logs</field>
         <field name="res_model">pos.hardware.webhook_log</field>
-        <field name="view_mode">tree,form</field>
+        <field name="view_mode">list,form</field>
         <field name="context">{}</field>
     </record>
 

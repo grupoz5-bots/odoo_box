@@ -34,13 +34,13 @@ echo ""
 
 # Clean up any existing containers and volumes
 echo -e "${YELLOW}🧹 Cleaning up existing test environment...${NC}"
-docker-compose -f docker-compose.test.yml down -v 2>/dev/null || true
+docker compose -f docker-compose.test.yml down -v 2>/dev/null || true
 echo -e "${GREEN}✅ Cleanup complete${NC}"
 echo ""
 
 # Start database
 echo -e "${YELLOW}🗄️  Starting PostgreSQL...${NC}"
-docker-compose -f docker-compose.test.yml up -d postgres
+docker compose -f docker-compose.test.yml up -d postgres
 echo ""
 
 # Wait for database to be healthy
@@ -48,7 +48,7 @@ echo -e "${YELLOW}⏳ Waiting for database to be ready...${NC}"
 timeout=30
 elapsed=0
 while [ $elapsed -lt $timeout ]; do
-    if docker-compose -f docker-compose.test.yml exec -T postgres pg_isready -U odoo >/dev/null 2>&1; then
+    if docker compose -f docker-compose.test.yml exec -T postgres pg_isready -U odoo >/dev/null 2>&1; then
         echo -e "${GREEN}✅ Database is ready${NC}"
         break
     fi
@@ -59,9 +59,15 @@ done
 
 if [ $elapsed -ge $timeout ]; then
     echo -e "${RED}❌ Database failed to start${NC}"
-    docker-compose -f docker-compose.test.yml down -v
+    docker compose -f docker-compose.test.yml down -v
     exit 1
 fi
+echo ""
+
+# Create test database
+echo -e "${YELLOW}📊 Creating test database...${NC}"
+docker compose -f docker-compose.test.yml exec -T postgres createdb -U odoo test_pos_hardware 2>/dev/null || true
+echo -e "${GREEN}✅ Database ready${NC}"
 echo ""
 
 # Run tests
@@ -73,19 +79,19 @@ echo ""
 # Run tests with appropriate flags
 if [ "$TEST_TAGS" = "pos_hardware" ]; then
     # Run all tests
-    docker-compose -f docker-compose.test.yml run --rm odoo \
+    docker compose -f docker-compose.test.yml run --rm odoo \
         odoo --test-enable \
              --stop-after-init \
-             --log-level=test:INFO \
+             --log-level=test \
              -i pos_hardware \
              -d test_pos_hardware
 else
     # Run specific test tags
-    docker-compose -f docker-compose.test.yml run --rm odoo \
+    docker compose -f docker-compose.test.yml run --rm odoo \
         odoo --test-enable \
              --test-tags "$TEST_TAGS" \
              --stop-after-init \
-             --log-level=test:INFO \
+             --log-level=test \
              -i pos_hardware \
              -d test_pos_hardware
 fi
@@ -95,7 +101,7 @@ echo ""
 
 # Cleanup
 echo -e "${YELLOW}🧹 Cleaning up test environment...${NC}"
-docker-compose -f docker-compose.test.yml down -v
+docker compose -f docker-compose.test.yml down -v
 echo -e "${GREEN}✅ Cleanup complete${NC}"
 echo ""
 
