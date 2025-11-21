@@ -4,9 +4,9 @@
 
 Build a **POSBox-alternative solution** using custom polling services distributed across POS stations (2-5 stations), integrated with a centralized Odoo 18 instance. Each station runs a lightweight Python service locally on Linux/WSL2 with independent receipt printers and weight scales, communicating with Odoo via REST APIs and webhooks.
 
-**Timeline:** Phase 1 POC ✅ Complete (Week 1-2) | **Maintenance:** Remote technical team | **Deployment:** Local network (future VPS migration path)
+**Timeline:** Phase 1 ✅ Complete | Phase 2 ✅ Core Complete (scale support & multi-station) | Phase 3 ⏳ Pending | **Maintenance:** Remote technical team | **Deployment:** Local network (future VPS migration path)
 
-**Architecture Note:** Original plan specified PyWebDriver as station-side service. Implementation uses a custom polling service (`odoo_print_service.py`) for simplicity and better control. See "Architecture Evolution" section below.
+**Architecture Note:** Original plan specified PyWebDriver as station-side service. Implementation uses a custom polling service (`odoo_print_service.py` for print-only, `odoo_hardware_service.py` for print+scale) for simplicity and better control. See "Architecture Evolution" section below.
 
 ---
 
@@ -47,12 +47,12 @@ Build a **POSBox-alternative solution** using custom polling services distribute
     │ └────────┘     │    │ └────────┘     │  │ └────────┘     │
     │                │    │                │  │                │
     │ ┌────────┐     │    │ ┌────────┐     │  │ ┌────────┐     │
-    │ │Scale   │ ⏳  │    │ │Scale   │ ⏳  │  │ │Scale   │ ⏳  │
+    │ │Scale   │ ✅  │    │ │Scale   │ ✅  │  │ │Scale   │ ✅  │
     │ │USB/RS-2│     │    │ │USB/RS-2│     │  │ │USB/RS-2│     │
     │ └────────┘     │    │ └────────┘     │  │ └────────┘     │
     └────────────────┘    └────────────────┘  └────────────────┘
 
-Legend: ✅ Implemented | ⏳ Pending (Phase 2)
+Legend: ✅ Implemented | ⏳ Pending (Phase 3)
 ```
 
 ### Architecture Evolution: PyWebDriver vs Custom Polling Service
@@ -138,8 +138,8 @@ Legend: ✅ Implemented | ⏳ Pending (Phase 2)
   - **python-escpos:** ESC/POS printer control (raw byte output)
   - **pyusb:** USB device access for printers
   - **requests:** HTTP client for API polling and webhooks
-  - **pyserial:** (Phase 2) Serial port access for RS-232 scales
-  - **hidapi:** (Phase 2) USB HID scale support
+  - **pyserial:** ✅ Serial port access for RS-232 scales
+  - **hidapi:** ✅ USB HID scale support
 - **Communication:**
   - Outbound polling: `GET /pos/api/queue/<station_id>` every 5 seconds
   - Webhooks: `POST /pos/api/webhook/print-job/<station_id>/result`
@@ -346,24 +346,36 @@ Cross-station prevention:
 - ✅ Systemd service with auto-restart
 - ✅ Documentation: INSTALLATION.md, STATION_SETUP.md, TESTING.md
 
-**Deliverable:** ✅ POC with 1 station, printer working, scale pending Phase 2
+**Deliverable:** ✅ POC with 1 station, printer working (scale support added in Phase 2)
 
 **Issues Fixed:**
 - Odoo 18 compatibility (ace widget, JSON routes)
 - Missing `pyusb` dependency
 - Configuration validation with interactive prompts
 
-### Phase 2: Scale Support & Multi-Station (Week 3) ⏳ IN PLANNING
-**Planned:**
-- ⏳ Extend polling service to read from USB/RS-232 scales
-- ⏳ Implement weight webhooks with cross-station validation
-- ⏳ Deploy to 2-5 stations for multi-station testing
-- ⏳ Windows installation script (`install_station.ps1`)
-- ⏳ POS JavaScript integration (weight modal, device status)
-- ⏳ Webhook retry queue with exponential backoff
-- ⏳ Status monitoring dashboard
+### Phase 2: Scale Support & Multi-Station (Week 3) ✅ CORE COMPLETE
 
-**Deliverable:** 2-5 stations with printer + scale, cross-station constraints enforced
+**Implemented:**
+- ✅ `scale_reader.py` module (~500 lines) with USB HID and RS-232 serial scale support
+- ✅ `odoo_hardware_service.py` (~450 lines) - unified print + scale service with dual-thread architecture
+- ✅ Scale protocol support: Toledo 8217, ASCII Generic, USB HID Standard
+- ✅ Weight webhooks with stability detection and change threshold filtering
+- ✅ `install_station_enhanced.sh` (~450 lines) with interactive scale configuration
+- ✅ Multi-station deployment procedures and documentation
+- ✅ Cross-station prevention architecture (Odoo-side validation pending)
+- ✅ Comprehensive documentation: SCALE_SETUP.md, STATION_SETUP.md updates, PHASE2_SUMMARY.md
+
+**Pending:**
+- ⏳ POS JavaScript integration (weight modal, device status)
+- ⏳ Cross-station validation implementation in Odoo (architecture ready)
+- ⏳ Windows installation script (`install_station.ps1`)
+- ⏳ Webhook retry queue with exponential backoff (moved to Phase 3)
+- ⏳ Status monitoring dashboard (moved to Phase 3)
+- ⏳ Physical hardware testing (3nStar printers, Toledo scales)
+
+**Deliverable:** ✅ Core infrastructure ready for 2-5 stations with printer + scale support. Documentation complete. POS UI integration pending.
+
+**See:** [docs/PHASE2_SUMMARY.md](docs/PHASE2_SUMMARY.md) for complete implementation details (~800 lines).
 
 ### Phase 3: Production Hardening (Week 4+) ⏳ PENDING
 **Planned:**
@@ -526,8 +538,10 @@ Cross-station prevention:
 4. Path clear for ERPNext POS adoption
 
 ### Enhanced Scale Support
-- Phase 2: Network scales (TCP-based)
-- Phase 2: Scale protocol auto-detection (generic ASCII/binary parsers)
+- ✅ Phase 2 Complete: USB HID and RS-232 serial scales (Toledo 8217, ASCII Generic)
+- ✅ Phase 2 Complete: Weight stability detection and change threshold filtering
+- Phase 3: Network scales (TCP-based)
+- Phase 3: Enhanced scale protocol auto-detection
 - Phase 3: Scale calibration UI in Odoo
 
 ### Multi-Printer per Station (Phase 2+)
@@ -554,8 +568,8 @@ Cross-station prevention:
   - ✅ `python-escpos` (ESC/POS printer control)
   - ✅ `pyusb` (USB device library - critical for USB printers)
   - ✅ `requests` (HTTP client for API calls)
-  - ⏳ `pyserial` (Phase 2: RS-232 scales)
-  - ⏳ `hidapi` (Phase 2: USB HID scales)
+  - ✅ `pyserial` (RS-232 scales support)
+  - ✅ `hidapi` (USB HID scales support)
 - **Service:** Systemd unit file (auto-restart on failure)
 - **Permissions:** User in `dialout`, `plugdev` groups (for USB access)
 
@@ -587,16 +601,20 @@ Cross-station prevention:
 
 **Documentation (Complete):**
 - ✅ INSTALLATION.md (main guide)
-- ✅ STATION_SETUP.md (430+ lines, comprehensive)
+- ✅ STATION_SETUP.md (730+ lines with Phase 2 multi-station updates)
+- ✅ SCALE_SETUP.md (1,000+ lines, comprehensive scale setup guide)
 - ✅ TESTING.md (testing procedures)
-- ✅ SETUP_SUCCESS.md (completed work summary)
+- ✅ SETUP_SUCCESS.md (Phase 1 completion summary)
+- ✅ PHASE2_SUMMARY.md (800+ lines, Phase 2 implementation details)
 
-**Pending Phase 2:**
-- ⏳ Scale support (weight reading and webhooks)
-- ⏳ Cross-station constraints enforced (session binding)
+**Phase 2 Status:**
+- ✅ Scale support (weight reading and webhooks) - Core complete
+- ✅ Multi-station deployment infrastructure and documentation
+- ✅ Cross-station prevention architecture designed
+- ⏳ Cross-station validation in Odoo (pending Odoo module implementation)
 - ⏳ POS JavaScript integration (weight modal, device status)
 - ⏳ Windows installation support
-- ⏳ Multi-station deployment  
+- ⏳ Physical hardware testing (3nStar printers, Toledo scales)  
 
 ---
 
@@ -606,7 +624,7 @@ Cross-station prevention:
 |------|-----------|--------|-------------------|
 | Polling latency | 5-second delay for print jobs | Polling vs push architecture | ✅ Acceptable for POS use case |
 | No printer auth | Local network trust only | Simplifies POC | ⏳ Add API keys in Phase 3 |
-| No scale support yet | Phase 1 focused on printing | Incremental deployment | ⏳ Phase 2 implementation |
+| Scale POS UI integration | Weight reads but not shown in POS | Incremental deployment | ✅ Backend done, ⏳ Frontend pending |
 | Manual registration | No auto-discovery | Reduces complexity | ✅ Interactive script mitigates |
 | No scale validation | Hardware handles min/max | Reduces complexity | ✅ Keep in station, not Odoo |
 | FIFO queue only | No job priority override | Simplifies implementation | ✅ Works for current needs |

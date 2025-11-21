@@ -377,7 +377,7 @@ echo -e "${YELLOW}Step 5/8: Installing service files...${NC}"
 if [[ "$ENABLE_SCALE" == "true" ]] && [[ -f "scale_reader.py" ]]; then
     echo "Copying scale reader module..."
     cp scale_reader.py /usr/local/bin/
-    chmod +x /usr/local/bin/scale_reader.py
+    chmod 755 /usr/local/bin/scale_reader.py
     echo "  ✓ scale_reader.py installed"
 fi
 
@@ -385,13 +385,13 @@ fi
 if [[ "$SERVICE_TYPE" == "hardware" ]] && [[ -f "odoo_hardware_service.py" ]]; then
     echo "Installing hardware service (print + scale)..."
     cp odoo_hardware_service.py /usr/local/bin/
-    chmod +x /usr/local/bin/odoo_hardware_service.py
+    chmod 755 /usr/local/bin/odoo_hardware_service.py
     SERVICE_EXEC="/usr/local/bin/odoo_hardware_service.py"
     echo "  ✓ odoo_hardware_service.py installed"
 elif [[ -f "odoo_print_service.py" ]]; then
     echo "Installing print service..."
     cp odoo_print_service.py /usr/local/bin/
-    chmod +x /usr/local/bin/odoo_print_service.py
+    chmod 755 /usr/local/bin/odoo_print_service.py
     SERVICE_EXEC="/usr/local/bin/odoo_print_service.py"
     echo "  ✓ odoo_print_service.py installed"
 else
