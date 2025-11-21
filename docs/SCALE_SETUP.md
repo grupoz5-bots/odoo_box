@@ -703,13 +703,331 @@ sudo systemctl restart odoo-hardware-service
 
 ## Advanced Configuration
 
-### Multiple Scales (Future)
+### Multi-Station Scale Deployment
 
-Currently, one scale per station is supported. For multiple scales:
+Each POS station can have its own independent scale with different hardware and configuration.
 
-1. Run multiple instances of the service
-2. Each with different `station_id` and scale config
-3. Deploy to different systemd services
+**Deployment Scenarios:**
+
+**Scenario 1: All Stations with Scales**
+```
+Station 1: Serial Toledo 8217 scale @ /dev/ttyUSB0
+Station 2: USB HID scale (0x0eb8:0xf000)
+Station 3: Serial Generic scale @ /dev/ttyUSB0
+Station 4: Serial Toledo scale @ /dev/ttyUSB1
+```
+
+**Scenario 2: Mixed Configuration**
+```
+Station 1: Print + Serial Scale (cashier station with weighing)
+Station 2: Print only (express checkout, no weighing)
+Station 3: Print + USB HID Scale (produce section)
+Station 4: Print only (customer service)
+```
+
+### Multi-Station Configuration Examples
+
+**Station 1 - Toledo 8217 Serial Scale:**
+```json
+{
+  "odoo_url": "http://192.168.1.50:8069",
+  "database": "pos_production",
+  "station_id": 1,
+  "poll_interval": 5,
+  "printer": {
+    "type": "usb",
+    "vendor_id": "0x1fc9",
+    "product_id": "0x2014"
+  },
+  "scale": {
+    "enabled": true,
+    "type": "serial",
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "protocol": "toledo_8217",
+    "timeout": 1.0,
+    "read_interval": 0.5,
+    "webhook_on_change": true,
+    "change_threshold": 0.01
+  },
+  "log_level": "INFO"
+}
+```
+
+**Station 2 - USB HID Scale:**
+```json
+{
+  "odoo_url": "http://192.168.1.50:8069",
+  "database": "pos_production",
+  "station_id": 2,
+  "poll_interval": 5,
+  "printer": {
+    "type": "usb",
+    "vendor_id": "0x04b8",
+    "product_id": "0x0202"
+  },
+  "scale": {
+    "enabled": true,
+    "type": "usb_hid",
+    "vendor_id": "0x0eb8",
+    "product_id": "0xf000",
+    "read_interval": 0.5,
+    "webhook_on_change": true,
+    "change_threshold": 0.01
+  },
+  "log_level": "INFO"
+}
+```
+
+**Station 3 - ASCII Generic Serial Scale:**
+```json
+{
+  "odoo_url": "http://192.168.1.50:8069",
+  "database": "pos_production",
+  "station_id": 3,
+  "poll_interval": 5,
+  "printer": {
+    "type": "usb",
+    "vendor_id": "0x1fc9",
+    "product_id": "0x2014"
+  },
+  "scale": {
+    "enabled": true,
+    "type": "serial",
+    "port": "/dev/ttyUSB0",
+    "baudrate": 9600,
+    "protocol": "ascii_generic",
+    "timeout": 1.0,
+    "read_interval": 0.5,
+    "webhook_on_change": true,
+    "change_threshold": 0.01
+  },
+  "log_level": "INFO"
+}
+```
+
+**Station 4 - Print Only (No Scale):**
+```json
+{
+  "odoo_url": "http://192.168.1.50:8069",
+  "database": "pos_production",
+  "station_id": 4,
+  "poll_interval": 5,
+  "printer": {
+    "type": "usb",
+    "vendor_id": "0x1fc9",
+    "product_id": "0x2014"
+  },
+  "log_level": "INFO"
+}
+```
+
+### Cross-Station Prevention
+
+**Critical Rule:** POS sessions bind to one station. Weight readings from other stations are rejected.
+
+**How It Works:**
+1. Cashier opens POS session at Station 1 → session binds to Station 1
+2. Cashier selects weight-based product → POS shows: "Place item on scale at Station 1"
+3. If weight reading arrives from Station 2 → Odoo rejects with error
+4. Cashier must complete transaction at original station
+
+**Validation Flow:**
+```
+Weight Reading Webhook Arrives
+    ↓
+Odoo checks: webhook.station_id == session.station_id
+    ↓
+Match? → Accept reading, send to POS UI
+    ↓
+Mismatch? → Reject with 400 error: "Wrong station"
+```
+
+**Why This Matters:**
+- Prevents accidental cross-contamination of transactions
+- Ensures audit trail integrity (each transaction tied to one station)
+- Avoids confusion in multi-cashier environments
+
+### Deploying Multiple Scales
+
+**Method 1: Sequential Installation**
+
+On each station computer:
+
+```bash
+# Station 1
+sudo bash install_station_enhanced.sh \
+  --odoo-url http://192.168.1.50:8069 \
+  --station-id 1 \
+  --enable-scale --scale-type serial --scale-port /dev/ttyUSB0
+
+# Station 2
+sudo bash install_station_enhanced.sh \
+  --odoo-url http://192.168.1.50:8069 \
+  --station-id 2 \
+  --enable-scale --scale-type usb_hid
+
+# Station 3
+sudo bash install_station_enhanced.sh \
+  --odoo-url http://192.168.1.50:8069 \
+  --station-id 3 \
+  --enable-scale --scale-type serial
+
+# Station 4 (no scale)
+sudo bash install_station_enhanced.sh \
+  --odoo-url http://192.168.1.50:8069 \
+  --station-id 4
+```
+
+**Method 2: Network Deployment with SSH**
+
+```bash
+# From central management computer
+ODOO_URL="http://192.168.1.50:8069"
+
+# Deploy to all stations
+for station_num in 1 2 3 4; do
+  case $station_num in
+    1)
+      ssh "station${station_num}" "bash /tmp/install_station_enhanced.sh \
+        --odoo-url $ODOO_URL --station-id $station_num \
+        --enable-scale --scale-type serial --scale-port /dev/ttyUSB0"
+      ;;
+    2)
+      ssh "station${station_num}" "bash /tmp/install_station_enhanced.sh \
+        --odoo-url $ODOO_URL --station-id $station_num \
+        --enable-scale --scale-type usb_hid"
+      ;;
+    3)
+      ssh "station${station_num}" "bash /tmp/install_station_enhanced.sh \
+        --odoo-url $ODOO_URL --station-id $station_num \
+        --enable-scale --scale-type serial"
+      ;;
+    4)
+      ssh "station${station_num}" "bash /tmp/install_station_enhanced.sh \
+        --odoo-url $ODOO_URL --station-id $station_num"
+      ;;
+  esac
+done
+```
+
+### Testing Multi-Station Scales
+
+**Test Each Station Independently:**
+
+```bash
+# Station 1
+ssh station1 'sudo journalctl -u odoo-hardware-service -f | grep -i weight'
+
+# Station 2
+ssh station2 'sudo journalctl -u odoo-hardware-service -f | grep -i weight'
+
+# Station 3
+ssh station3 'sudo journalctl -u odoo-hardware-service -f | grep -i weight'
+```
+
+**Verify Cross-Station Prevention:**
+
+1. Open POS session at Station 1
+2. Select weight-based product
+3. Place item on Station 2's scale
+4. **Expected Result:** Odoo rejects weight reading with error
+5. Move item to Station 1's scale
+6. **Expected Result:** Weight appears in POS UI
+
+**Check All Stations from Odoo:**
+
+```sql
+-- In Odoo database
+SELECT
+    s.id as station_id,
+    s.name,
+    s.is_online,
+    s.last_heartbeat,
+    d.name as scale_name,
+    d.device_type,
+    d.connection_type
+FROM pos_hardware_station s
+LEFT JOIN pos_hardware_device d ON d.station_id = s.id AND d.device_type = 'scale'
+ORDER BY s.id;
+```
+
+**Monitor All Scale Webhooks:**
+
+```sql
+-- Recent weight readings from all stations
+SELECT
+    station_id,
+    event_type,
+    payload->>'weight' as weight,
+    payload->>'unit' as unit,
+    payload->>'stable' as stable,
+    timestamp
+FROM pos_hardware_webhook_log
+WHERE event_type = 'weight_reading'
+ORDER BY timestamp DESC
+LIMIT 20;
+```
+
+### Troubleshooting Multi-Station Issues
+
+**Issue: Weight from Station 2 shows at Station 1**
+
+This should NOT happen due to cross-station prevention. If it does:
+
+1. **Check session binding:**
+```sql
+SELECT id, station_id, session_binding_id
+FROM pos_hardware_station
+WHERE id IN (1, 2);
+```
+
+2. **Check webhook validation:**
+```python
+# In webhook receiver (addons/pos_hardware/controllers/webhook.py)
+# Ensure validation exists:
+if webhook_station_id != session.station_id:
+    return {'error': 'Wrong station'}, 400
+```
+
+**Issue: Same /dev/ttyUSB0 on Different Stations**
+
+This is NORMAL. Each station is a separate computer, so /dev/ttyUSB0 is local to that machine.
+
+```
+Station 1 Computer: /dev/ttyUSB0 → Toledo scale
+Station 2 Computer: /dev/ttyUSB0 → Generic scale (different hardware)
+Station 3 Computer: /dev/ttyUSB0 → Another scale
+```
+
+No conflict because they're different machines.
+
+**Issue: One Station's Scale Works, Others Don't**
+
+**Check each station individually:**
+
+```bash
+# On each station computer
+sudo systemctl status odoo-hardware-service
+sudo journalctl -u odoo-hardware-service -n 50
+
+# Check scale connection
+lsusb | grep -i scale  # For USB HID
+ls -la /dev/ttyUSB*     # For serial
+
+# Test scale reading manually
+cat /dev/ttyUSB0        # Should show weight data
+```
+
+**Verify configuration differences:**
+
+```bash
+# On each station
+cat /etc/odoo-hardware-service/config.json | grep -A 10 '"scale"'
+
+# Compare station_id values
+cat /etc/odoo-hardware-service/config.json | grep station_id
+```
 
 ### Scale Auto-Detection (Experimental)
 
@@ -766,6 +1084,18 @@ A: Not currently supported. USB HID and RS-232 only. Network scales could be add
 
 **Q: How do I calibrate the scale?**
 A: Scale calibration is done on the hardware itself, not in software. Refer to your scale's manual.
+
+**Q: Can each station have a different type of scale?**
+A: Yes! Station 1 can have a USB HID scale, Station 2 can have a serial Toledo scale, Station 3 can have no scale, etc. Each station's configuration is independent.
+
+**Q: Can I use /dev/ttyUSB0 on multiple stations?**
+A: Yes, because each station is a separate computer. /dev/ttyUSB0 on Station 1 is different hardware from /dev/ttyUSB0 on Station 2.
+
+**Q: What happens if I weigh a product on the wrong station's scale?**
+A: Odoo will reject the weight reading. POS sessions bind to one station, and weights from other stations are automatically rejected to prevent cross-station transaction errors.
+
+**Q: Can I have multiple scales on one station?**
+A: Not currently. Each station supports one scale. If you need multiple scales, deploy multiple stations (each with its own station_id).
 
 ---
 

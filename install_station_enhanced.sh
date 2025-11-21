@@ -4,10 +4,10 @@
 # Installs and configures Odoo Print Service or Hardware Service (Print + Scale)
 #
 # Usage:
-#   sudo bash install_station.sh
+#   sudo bash install_station_enhanced.sh
 #
 # Or with parameters:
-#   sudo bash install_station.sh --odoo-url http://192.168.1.50:8069 --station-id 2 --enable-scale
+#   sudo bash install_station_enhanced.sh --odoo-url http://192.168.1.50:8069 --station-id 2 --enable-scale
 
 set -e
 
@@ -76,7 +76,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --help)
-            echo "Usage: sudo bash install_station.sh [OPTIONS]"
+            echo "Usage: sudo bash install_station_enhanced.sh [OPTIONS]"
             echo ""
             echo "Options:"
             echo "  --odoo-url URL          Odoo server URL (default: http://localhost:8069)"
@@ -100,7 +100,7 @@ done
 # Check if running as root
 if [[ $EUID -ne 0 ]]; then
    echo -e "${RED}This script must be run as root${NC}"
-   echo "Please run: sudo bash install_station.sh"
+   echo "Please run: sudo bash install_station_enhanced.sh"
    exit 1
 fi
 
