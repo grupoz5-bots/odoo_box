@@ -1,0 +1,12 @@
+{
+    "odoo_url": "http://localhost:8069",
+    "database": "pos_test2",
+    "station_id": 1,
+    "poll_interval": 2,
+    "printer": {
+        "type": "usb",
+        "vendor_id": "0x1fc9",
+        "product_id": "0x2014"
+    },
+    "log_level": "INFO"
+}
