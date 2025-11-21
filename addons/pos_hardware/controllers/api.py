@@ -124,7 +124,10 @@ class PosHardwareApiController(http.Controller):
     def station_get_config(self, station_id, **kwargs):
         """
         Get station device configuration.
-        Called by PyWebDriver to download device settings.
+        Requires database context (established via session cookie from print service).
+
+        Args:
+            station_id: Station ID
 
         Returns:
             JSON: Complete configuration for station devices
@@ -136,7 +139,6 @@ class PosHardwareApiController(http.Controller):
                 return self._error_response(f'Station {station_id} not found', status=404)
 
             config = station.get_device_config()
-
             _logger.info(f"Config downloaded by station {station.name}")
             return self._json_response(config)
 
@@ -215,7 +217,10 @@ class PosHardwareApiController(http.Controller):
     def station_check_status(self, station_id, **kwargs):
         """
         Health check endpoint (GET).
-        Simple endpoint for PyWebDriver to verify Odoo is reachable.
+        Requires database context (established via session cookie from print service).
+
+        Args:
+            station_id: Station ID
 
         Returns:
             JSON: {
@@ -246,7 +251,8 @@ class PosHardwareApiController(http.Controller):
     def queue_get_jobs(self, station_id, limit=10, **kwargs):
         """
         Get pending print jobs for station (FIFO order).
-        PyWebDriver polls this endpoint to fetch jobs.
+        Called by odoo_print_service.py to fetch jobs.
+        Requires database context (established via session cookie from print service).
 
         Args:
             station_id (int): Station ID
@@ -266,7 +272,7 @@ class PosHardwareApiController(http.Controller):
             station = request.env['pos.hardware.station'].sudo().browse(station_id)
 
             if not station.exists():
-                return self._error_response(f'Station {station_id} not found', status=404)
+                return self._json_response([])  # Return empty array if station not found
 
             # Get pending jobs in FIFO order
             PrintJob = request.env['pos.hardware.print_job'].sudo()
@@ -288,7 +294,6 @@ class PosHardwareApiController(http.Controller):
                 })
 
             _logger.info(f"Station {station.name} polled queue: {len(job_list)} jobs returned")
-
             return self._json_response(job_list)
 
         except Exception as e:

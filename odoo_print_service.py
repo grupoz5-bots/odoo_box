@@ -27,6 +27,7 @@ CONFIG_FILE = os.environ.get('ODOO_PRINT_CONFIG', '/etc/odoo-print-service/confi
 # Default configuration
 DEFAULT_CONFIG = {
     'odoo_url': 'http://localhost:8069',
+    'database': 'pos_test',  # Odoo database name
     'station_id': 1,
     'poll_interval': 5,
     'printer': {
@@ -54,11 +55,11 @@ def load_config():
         try:
             with open(CONFIG_FILE, 'r') as f:
                 config = json.load(f)
-                logger.info(f"Loaded configuration from {CONFIG_FILE}")
+                # Note: logger not available yet, will log after setup
                 return {**DEFAULT_CONFIG, **config}
-        except Exception as e:
-            logger.warning(f"Failed to load config from {CONFIG_FILE}: {e}")
-            logger.info("Using default configuration")
+        except Exception:
+            # Note: logger not available yet, will use defaults
+            pass
     return DEFAULT_CONFIG
 
 
@@ -114,13 +115,17 @@ def get_printer(config):
         return None
 
 
-def poll_queue(config):
+def poll_queue(config, session=None):
     """Poll Odoo for pending print jobs"""
     try:
         odoo_url = config['odoo_url']
         station_id = config['station_id']
 
-        response = requests.get(
+        # Use session if provided, otherwise create one
+        if session is None:
+            session = requests.Session()
+
+        response = session.get(
             f"{odoo_url}/pos/api/queue/{station_id}",
             params={'limit': 10},
             timeout=5
@@ -161,7 +166,7 @@ def print_job(job, printer, config):
         return False, error_msg
 
 
-def send_completion_webhook(job_id, success, message, config):
+def send_completion_webhook(job_id, success, message, config, session=None):
     """Send print completion webhook back to Odoo"""
     try:
         odoo_url = config['odoo_url']
@@ -179,7 +184,11 @@ def send_completion_webhook(job_id, success, message, config):
             }
         }
 
-        response = requests.post(
+        # Use session if provided
+        if session is None:
+            session = requests.Session()
+
+        response = session.post(
             f"{odoo_url}/pos/api/webhook/print-job/{station_id}/result",
             json=payload,
             headers={'Content-Type': 'application/json'},
@@ -228,13 +237,27 @@ def main():
     logger.info("Service ready, starting polling loop...")
     logger.info("=" * 60)
 
+    # Create persistent session for all API calls
+    session = requests.Session()
+
+    # Establish database context by accessing /web with db parameter
+    # This creates a session cookie with database context
+    db_name = config.get('database', 'pos_test')  # Default to pos_test if not specified
+    try:
+        logger.info(f"Establishing session with database: {db_name}")
+        session.get(f"{config['odoo_url']}/web?db={db_name}", timeout=5)
+        logger.info("Session established successfully")
+    except Exception as e:
+        logger.warning(f"Failed to establish initial session: {e}")
+        logger.info("Will attempt to connect anyway...")
+
     # Main polling loop
     consecutive_errors = 0
     max_consecutive_errors = 10
 
     while not shutdown_flag:
         try:
-            jobs = poll_queue(config)
+            jobs = poll_queue(config, session)
 
             if jobs:
                 logger.info(f"Found {len(jobs)} print job(s)")
@@ -245,7 +268,7 @@ def main():
 
                     job_id = job['job_id']
                     success, message = print_job(job, printer, config)
-                    send_completion_webhook(job_id, success, message, config)
+                    send_completion_webhook(job_id, success, message, config, session)
 
                 consecutive_errors = 0
 

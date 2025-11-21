@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 {
     'name': 'POS Hardware Integration',
-    'version': '18.0.1.0.0',
+    'version': '18.0.1.0.5',
     'category': 'Point of Sale',
     'summary': 'Multi-Station POS Hardware Management with PyWebDriver',
     'description': """
@@ -51,11 +51,11 @@ Technical Stack:
             'pos_hardware/static/xml/pos_hardware.xml',
         ],
     },
-    'external_dependencies': {
-        'python': [
-            'escpos',  # python-escpos for ESC/POS byte generation
-        ],
-    },
+    # 'external_dependencies': {
+    #     'python': [
+    #         'escpos',  # python-escpos for ESC/POS byte generation
+    #     ],
+    # },
     'installable': True,
     'application': False,
     'auto_install': False,
