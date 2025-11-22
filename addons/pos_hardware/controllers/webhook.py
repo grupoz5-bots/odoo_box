@@ -10,7 +10,7 @@ _logger = logging.getLogger(__name__)
 
 class PosHardwareWebhookController(http.Controller):
     """
-    Webhook receivers for events from PyWebDriver stations.
+    Webhook receivers for events from hardware service stations.
 
     Critical features:
     - UUID-based deduplication (idempotent)
@@ -32,7 +32,19 @@ class PosHardwareWebhookController(http.Controller):
             mimetype='application/json'
         )
 
-    @http.route('/pos/api/webhook/scale/<int:station_id>/weight', type='json', auth='public', methods=['POST'], csrf=False)
+    def _jsonrpc_response(self, result):
+        """Helper to return JSON-RPC formatted responses for HTTP routes"""
+        return http.Response(
+            json.dumps({
+                'jsonrpc': '2.0',
+                'id': None,
+                'result': result
+            }),
+            status=200,
+            mimetype='application/json'
+        )
+
+    @http.route('/pos/api/webhook/scale/<int:station_id>/weight', type='http', auth='public', methods=['POST'], csrf=False)
     def webhook_weight_reading(self, station_id, **kwargs):
         """
         Receive weight reading from scale.
@@ -40,41 +52,47 @@ class PosHardwareWebhookController(http.Controller):
         CRITICAL: Implements cross-station prevention - only processes weight
         if it comes from the station bound to the active POS session.
 
-        Request body:
+        Request body (JSON-RPC format):
         {
-            "weight": 2.5,
-            "unit": "kg",
-            "timestamp": "2025-11-18T14:30:00Z",
-            "stability": true,
-            "webhook_uuid": "uuid-weight-123"
+            "jsonrpc": "2.0",
+            "method": "call",
+            "params": {
+                "weight": 2.5,
+                "unit": "kg",
+                "timestamp": "2025-11-18T14:30:00Z",
+                "stability": true,
+                "webhook_uuid": "uuid-weight-123"
+            }
         }
 
         Returns:
-            dict: {"acknowledged": true}
+            JSON: {"jsonrpc": "2.0", "result": {"acknowledged": true}}
         """
         try:
-            data = request.jsonrequest
+            # Parse JSON-RPC request body
+            body = json.loads(request.httprequest.data)
+            data = body.get('params', {})
             webhook_uuid = data.get('webhook_uuid')
 
             if not webhook_uuid:
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': 'Missing webhook_uuid'
-                }
+                })
 
             # Check for duplicate (idempotent)
             WebhookLog = request.env['pos.hardware.webhook_log'].sudo()
             if WebhookLog.check_duplicate_webhook(webhook_uuid):
                 _logger.info(f"Duplicate weight webhook {webhook_uuid}, returning OK")
-                return {'acknowledged': True, 'message': 'Duplicate webhook (already processed)'}
+                return self._jsonrpc_response({'acknowledged': True, 'message': 'Duplicate webhook (already processed)'})
 
             # Validate station exists
             station = request.env['pos.hardware.station'].sudo().browse(station_id)
             if not station.exists():
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': f'Station {station_id} not found'
-                }
+                })
 
             # CRITICAL: Cross-station validation
             # Only process weight if station has an active bound session
@@ -91,10 +109,10 @@ class PosHardwareWebhookController(http.Controller):
                     processed=False,
                     error_message='No active session bound to station'
                 )
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': 'No active session on this station'
-                }
+                })
 
             # Log the webhook
             WebhookLog.log_webhook(
@@ -108,7 +126,7 @@ class PosHardwareWebhookController(http.Controller):
             # Emit weight reading to POS UI (via bus notification)
             weight = data.get('weight', 0)
             unit = data.get('unit', 'kg')
-            stability = data.get('stability', False)
+            stability = data.get('stable', False)  # Hardware service sends 'stable', not 'stability'
 
             # Send notification to POS session
             session = station.session_binding_id
@@ -131,57 +149,63 @@ class PosHardwareWebhookController(http.Controller):
                 f"from station {station.name} for session {session.name}"
             )
 
-            return {
+            return self._jsonrpc_response({
                 'acknowledged': True,
                 'message': 'Weight reading processed'
-            }
+            })
 
         except Exception as e:
             _logger.error(f"Weight webhook error: {str(e)}", exc_info=True)
-            return {
+            return self._jsonrpc_response({
                 'acknowledged': False,
                 'message': f'Processing failed: {str(e)}'
-            }
+            })
 
-    @http.route('/pos/api/webhook/device/<int:station_id>/status', type='json', auth='public', methods=['POST'], csrf=False)
+    @http.route('/pos/api/webhook/device/<int:station_id>/status', type='http', auth='public', methods=['POST'], csrf=False)
     def webhook_device_status(self, station_id, **kwargs):
         """
         Receive device status update.
 
-        Request body:
+        Request body (JSON-RPC format):
         {
-            "device_type": "printer",
-            "status": "online",
-            "message": "Device initialized successfully",
-            "timestamp": "2025-11-18T14:30:00Z",
-            "webhook_uuid": "uuid-status-456"
+            "jsonrpc": "2.0",
+            "method": "call",
+            "params": {
+                "device_type": "printer",
+                "status": "online",
+                "message": "Device initialized successfully",
+                "timestamp": "2025-11-18T14:30:00Z",
+                "webhook_uuid": "uuid-status-456"
+            }
         }
 
         Returns:
-            dict: {"acknowledged": true}
+            JSON: {"jsonrpc": "2.0", "result": {"acknowledged": true}}
         """
         try:
-            data = request.jsonrequest
+            # Parse JSON-RPC request body
+            body = json.loads(request.httprequest.data)
+            data = body.get('params', {})
             webhook_uuid = data.get('webhook_uuid')
 
             if not webhook_uuid:
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': 'Missing webhook_uuid'
-                }
+                })
 
             # Check for duplicate
             WebhookLog = request.env['pos.hardware.webhook_log'].sudo()
             if WebhookLog.check_duplicate_webhook(webhook_uuid):
-                return {'acknowledged': True, 'message': 'Duplicate webhook'}
+                return self._jsonrpc_response({'acknowledged': True, 'message': 'Duplicate webhook'})
 
             # Validate station
             station = request.env['pos.hardware.station'].sudo().browse(station_id)
             if not station.exists():
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': f'Station {station_id} not found'
-                }
+                })
 
             # Update device status
             device_type = data.get('device_type')
@@ -207,53 +231,59 @@ class PosHardwareWebhookController(http.Controller):
                 f"at station {station.name}"
             )
 
-            return {'acknowledged': True}
+            return self._jsonrpc_response({'acknowledged': True})
 
         except Exception as e:
             _logger.error(f"Device status webhook error: {str(e)}", exc_info=True)
-            return {
+            return self._jsonrpc_response({
                 'acknowledged': False,
                 'message': f'Processing failed: {str(e)}'
-            }
+            })
 
-    @http.route('/pos/api/webhook/error/<int:station_id>', type='json', auth='public', methods=['POST'], csrf=False)
+    @http.route('/pos/api/webhook/error/<int:station_id>', type='http', auth='public', methods=['POST'], csrf=False)
     def webhook_error(self, station_id, **kwargs):
         """
         Receive error notification from station.
 
-        Request body:
+        Request body (JSON-RPC format):
         {
-            "error_code": "PRINTER_OFFLINE",
-            "message": "USB device disconnected at /dev/ttyUSB0",
-            "timestamp": "2025-11-18T14:30:00Z",
-            "webhook_uuid": "uuid-error-789"
+            "jsonrpc": "2.0",
+            "method": "call",
+            "params": {
+                "error_code": "PRINTER_OFFLINE",
+                "message": "USB device disconnected at /dev/ttyUSB0",
+                "timestamp": "2025-11-18T14:30:00Z",
+                "webhook_uuid": "uuid-error-789"
+            }
         }
 
         Returns:
-            dict: {"acknowledged": true}
+            JSON: {"jsonrpc": "2.0", "result": {"acknowledged": true}}
         """
         try:
-            data = request.jsonrequest
+            # Parse JSON-RPC request body
+            body = json.loads(request.httprequest.data)
+            data = body.get('params', {})
             webhook_uuid = data.get('webhook_uuid')
 
             if not webhook_uuid:
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': 'Missing webhook_uuid'
-                }
+                })
 
             # Check for duplicate
             WebhookLog = request.env['pos.hardware.webhook_log'].sudo()
             if WebhookLog.check_duplicate_webhook(webhook_uuid):
-                return {'acknowledged': True, 'message': 'Duplicate webhook'}
+                return self._jsonrpc_response({'acknowledged': True, 'message': 'Duplicate webhook'})
 
             # Validate station
             station = request.env['pos.hardware.station'].sudo().browse(station_id)
             if not station.exists():
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': f'Station {station_id} not found'
-                }
+                })
 
             # Update station status to error
             station.write({'status': 'error'})
@@ -277,57 +307,63 @@ class PosHardwareWebhookController(http.Controller):
             # Send notification to admin (optional)
             # TODO: Implement Slack/Email alerts in Phase 3
 
-            return {'acknowledged': True}
+            return self._jsonrpc_response({'acknowledged': True})
 
         except Exception as e:
             _logger.error(f"Error webhook processing failed: {str(e)}", exc_info=True)
-            return {
+            return self._jsonrpc_response({
                 'acknowledged': False,
                 'message': f'Processing failed: {str(e)}'
-            }
+            })
 
-    @http.route('/pos/api/webhook/print-job/<int:station_id>/result', type='json', auth='public', methods=['POST'], csrf=False)
+    @http.route('/pos/api/webhook/print-job/<int:station_id>/result', type='http', auth='public', methods=['POST'], csrf=False)
     def webhook_print_result(self, station_id, **kwargs):
         """
         Receive print job completion result.
 
-        Request body:
+        Request body (JSON-RPC format):
         {
-            "job_id": "uuid-12345",
-            "status": "printed" or "failed",
-            "message": "..." (optional, for failures),
-            "timestamp": "2025-11-18T14:30:30Z",
-            "webhook_uuid": "uuid-result-999"
+            "jsonrpc": "2.0",
+            "method": "call",
+            "params": {
+                "job_id": "uuid-12345",
+                "status": "printed" or "failed",
+                "message": "..." (optional, for failures),
+                "timestamp": "2025-11-18T14:30:30Z",
+                "webhook_uuid": "uuid-result-999"
+            }
         }
 
         Returns:
-            dict: {"acknowledged": true}
+            JSON: {"jsonrpc": "2.0", "result": {"acknowledged": true}}
         """
         try:
-            # For type='json' routes, params are in kwargs, not request.jsonrequest
-            webhook_uuid = kwargs.get('webhook_uuid')
+            # Parse JSON-RPC request body
+            body = json.loads(request.httprequest.data)
+            data = body.get('params', {})
+            webhook_uuid = data.get('webhook_uuid')
 
             if not webhook_uuid:
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': 'Missing webhook_uuid'
-                }
+                })
 
             # Check for duplicate
             WebhookLog = request.env['pos.hardware.webhook_log'].sudo()
             if WebhookLog.check_duplicate_webhook(webhook_uuid):
-                return {'acknowledged': True, 'message': 'Duplicate webhook'}
+                return self._jsonrpc_response({'acknowledged': True, 'message': 'Duplicate webhook'})
 
             # Validate station
             station = request.env['pos.hardware.station'].sudo().browse(station_id)
             if not station.exists():
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': f'Station {station_id} not found'
-                }
+                })
 
             # Find print job
-            job_uuid = kwargs.get('job_id')
+            job_uuid = data.get('job_id')
             PrintJob = request.env['pos.hardware.print_job'].sudo()
             job = PrintJob.search([
                 ('job_uuid', '=', job_uuid),
@@ -336,14 +372,14 @@ class PosHardwareWebhookController(http.Controller):
 
             if not job:
                 _logger.warning(f"Print job {job_uuid} not found for station {station_id}")
-                return {
+                return self._jsonrpc_response({
                     'acknowledged': False,
                     'message': f'Print job {job_uuid} not found'
-                }
+                })
 
             # Update job status
-            result_status = kwargs.get('status')
-            message = kwargs.get('message', '')
+            result_status = data.get('status')
+            message = data.get('message', '')
 
             if result_status == 'printed':
                 job.mark_printed()
@@ -357,7 +393,7 @@ class PosHardwareWebhookController(http.Controller):
                 station_id=station_id,
                 event_type='print_result',
                 webhook_uuid=webhook_uuid,
-                payload=json.dumps(kwargs),
+                payload=json.dumps(data),
                 processed=True
             )
 
@@ -366,11 +402,11 @@ class PosHardwareWebhookController(http.Controller):
                 f"at station {station.name}"
             )
 
-            return {'acknowledged': True}
+            return self._jsonrpc_response({'acknowledged': True})
 
         except Exception as e:
             _logger.error(f"Print result webhook error: {str(e)}", exc_info=True)
-            return {
+            return self._jsonrpc_response({
                 'acknowledged': False,
                 'message': f'Processing failed: {str(e)}'
-            }
+            })

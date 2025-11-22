@@ -182,14 +182,15 @@ class PosHardwarePrintJob(models.Model):
             if job.copies < 1:
                 raise ValidationError("Number of copies must be at least 1")
 
-    @api.model
-    def create(self, vals):
+    @api.model_create_multi
+    def create(self, vals_list):
         """Override create to ensure station_id is set and cannot be changed"""
-        if 'job_uuid' not in vals:
-            vals['job_uuid'] = str(uuid.uuid4())
-        if 'created_at' not in vals:
-            vals['created_at'] = fields.Datetime.now()
-        return super().create(vals)
+        for vals in vals_list:
+            if 'job_uuid' not in vals:
+                vals['job_uuid'] = str(uuid.uuid4())
+            if 'created_at' not in vals:
+                vals['created_at'] = fields.Datetime.now()
+        return super().create(vals_list)
 
     def write(self, vals):
         """Override write to prevent station_id changes"""

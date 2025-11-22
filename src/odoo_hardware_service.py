@@ -20,7 +20,7 @@ import json
 import logging
 import signal
 import threading
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 
 # Import scale reader module
@@ -37,6 +37,7 @@ CONFIG_FILE = os.environ.get('ODOO_HARDWARE_CONFIG', '/etc/odoo-hardware-service
 # Default configuration
 DEFAULT_CONFIG = {
     'odoo_url': 'http://localhost:8069',
+    'database': None,  # Required for multi-database Odoo setups
     'station_id': 1,
     'poll_interval': 5,
     'printer': {
@@ -54,13 +55,14 @@ DEFAULT_CONFIG = {
         'webhook_on_change': True  # Only send webhook when weight changes
     },
     'log_level': 'INFO'
-}
+}   
 
 # Global flags and state
 shutdown_flag = False
 scale_reader = None
 last_weight = None
 weight_lock = threading.Lock()
+http_session = None  # Reusable HTTP session for connection pooling
 
 
 def signal_handler(signum, frame):
@@ -76,7 +78,7 @@ def load_config():
         try:
             with open(CONFIG_FILE, 'r') as f:
                 config = json.load(f)
-                logger.info(f"Loaded configuration from {CONFIG_FILE}")
+                logging.info(f"Loaded configuration from {CONFIG_FILE}")
                 # Merge with defaults (deep merge for nested dicts)
                 merged = DEFAULT_CONFIG.copy()
                 merged.update(config)
@@ -88,22 +90,33 @@ def load_config():
                     merged['scale'] = {**DEFAULT_CONFIG['scale'], **config['scale']}
                 return merged
         except Exception as e:
-            logger.warning(f"Failed to load config from {CONFIG_FILE}: {e}")
-            logger.info("Using default configuration")
+            logging.warning(f"Failed to load config from {CONFIG_FILE}: {e}")
+            logging.info("Using default configuration")
     else:
-        logger.warning(f"Config file not found: {CONFIG_FILE}")
-        logger.info("Using default configuration")
+        logging.warning(f"Config file not found: {CONFIG_FILE}")
+        logging.info("Using default configuration")
     return DEFAULT_CONFIG.copy()
 
 
 def setup_logging(config):
     """Setup logging configuration"""
     log_level = getattr(logging, config.get('log_level', 'INFO'))
-    logging.basicConfig(
-        level=log_level,
-        format='%(asctime)s [%(levelname)s] %(message)s',
+
+    # Force reconfigure logging (basicConfig doesn't work after first log message)
+    root_logger = logging.getLogger()
+    root_logger.setLevel(log_level)
+
+    # Clear existing handlers and add new one with correct format
+    root_logger.handlers.clear()
+    handler = logging.StreamHandler()
+    handler.setLevel(log_level)
+    formatter = logging.Formatter(
+        '%(asctime)s [%(levelname)s] %(message)s',
         datefmt='%Y-%m-%d %H:%M:%S'
     )
+    handler.setFormatter(formatter)
+    root_logger.addHandler(handler)
+
     return logging.getLogger(__name__)
 
 
@@ -123,7 +136,7 @@ def get_printer(config):
             return Usb(vendor_id, product_id)
 
         elif printer_type == 'serial':
-            device = printer_config.get('device', '/dev/ttyUSB0')
+            device = printer_config.get('device', '/dev/ttyUSB1')
             baudrate = printer_config.get('baudrate', 9600)
 
             logger.info(f"Connecting to serial printer at {device} ({baudrate} baud)")
@@ -177,10 +190,15 @@ def poll_queue(config):
     try:
         odoo_url = config['odoo_url']
         station_id = config['station_id']
+        database = config.get('database')
+
+        params = {'limit': 10}
+        if database:
+            params['db'] = database
 
         response = requests.get(
             f"{odoo_url}/pos/api/queue/{station_id}",
-            params={'limit': 10},
+            params=params,
             timeout=5
         )
         response.raise_for_status()
@@ -224,6 +242,7 @@ def send_completion_webhook(job_id, success, message, config):
     try:
         odoo_url = config['odoo_url']
         station_id = config['station_id']
+        database = config.get('database')
 
         payload = {
             'jsonrpc': '2.0',
@@ -232,13 +251,17 @@ def send_completion_webhook(job_id, success, message, config):
                 'job_id': job_id,
                 'status': 'printed' if success else 'failed',
                 'message': message,
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'webhook_uuid': f'service-{job_id}-{int(time.time())}'
             }
         }
 
+        url = f"{odoo_url}/pos/api/webhook/print-job/{station_id}/result"
+        if database:
+            url += f"?db={database}"
+
         response = requests.post(
-            f"{odoo_url}/pos/api/webhook/print-job/{station_id}/result",
+            url,
             json=payload,
             headers={'Content-Type': 'application/json'},
             timeout=5
@@ -259,9 +282,11 @@ def send_completion_webhook(job_id, success, message, config):
 
 def send_weight_webhook(reading: 'WeightReading', config):
     """Send weight reading webhook to Odoo"""
+    global http_session
     try:
         odoo_url = config['odoo_url']
         station_id = config['station_id']
+        database = config.get('database')
 
         payload = {
             'jsonrpc': '2.0',
@@ -270,16 +295,22 @@ def send_weight_webhook(reading: 'WeightReading', config):
                 'weight': reading.weight,
                 'unit': reading.unit.value,
                 'stable': reading.stable,
-                'timestamp': datetime.utcnow().isoformat() + 'Z',
+                'timestamp': datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
                 'webhook_uuid': f'weight-{station_id}-{int(reading.timestamp * 1000)}'
             }
         }
 
-        response = requests.post(
-            f"{odoo_url}/pos/api/webhook/scale/{station_id}/weight",
+        url = f"{odoo_url}/pos/api/webhook/scale/{station_id}/weight"
+        if database:
+            url += f"?db={database}"
+
+        # Use session for connection pooling (faster)
+        session = http_session or requests
+        response = session.post(
+            url,
             json=payload,
             headers={'Content-Type': 'application/json'},
-            timeout=5
+            timeout=2  # Reduced timeout for faster response
         )
 
         if response.status_code == 200:
@@ -309,6 +340,8 @@ def scale_reading_loop(config):
     webhook_on_change = scale_config.get('webhook_on_change', True)
     change_threshold = scale_config.get('change_threshold', 0.01)  # 10g minimum change
 
+    last_stable = False  # Track previous stability state
+
     while not shutdown_flag:
         try:
             if scale_reader is None:
@@ -321,6 +354,8 @@ def scale_reading_loop(config):
             reading = scale_reader.read()
 
             if reading:
+                logger.debug(f"Scale read: {reading.weight:.3f}kg (stable: {reading.stable})")
+
                 with weight_lock:
                     # Check if weight changed significantly
                     weight_changed = (
@@ -328,13 +363,27 @@ def scale_reading_loop(config):
                         abs(reading.weight - last_weight) >= change_threshold
                     )
 
-                    if weight_changed or not webhook_on_change:
-                        # Send webhook to Odoo
+                    # Also send webhook when weight BECOMES stable (transition from unstable to stable)
+                    became_stable = reading.stable and not last_stable
+
+                    if weight_changed or became_stable or not webhook_on_change:
+                        # Send webhook to Odoo - always log at INFO level for visibility
+                        if became_stable:
+                            logger.info(f"Weight STABLE: {reading.weight:.3f}kg -> sending webhook")
+                        elif weight_changed:
+                            prev = f"{last_weight:.3f}" if last_weight is not None else "None"
+                            logger.info(f"Weight CHANGED: {prev}kg -> {reading.weight:.3f}kg -> sending webhook")
+                        else:
+                            logger.info(f"Weight update: {reading.weight:.3f}kg (stable: {reading.stable}) -> sending webhook")
                         send_weight_webhook(reading, config)
                         last_weight = reading.weight
-                    elif reading.stable and last_weight is not None:
-                        # Weight stable and hasn't changed, no need to spam webhooks
-                        pass
+                    else:
+                        # Weight hasn't changed enough - keep as debug
+                        logger.debug(f"Weight unchanged at {reading.weight:.3f}kg (diff < {change_threshold}kg)")
+
+                    last_stable = reading.stable
+            else:
+                logger.warning("Scale read returned None")
 
             time.sleep(read_interval)
 
@@ -394,11 +443,14 @@ def print_polling_loop(config, printer):
 
 def main():
     """Main service entry point"""
-    global logger, shutdown_flag, scale_reader
+    global logger, shutdown_flag, scale_reader, http_session
 
     # Load configuration
     config = load_config()
     logger = setup_logging(config)
+
+    # Create HTTP session for connection pooling (much faster than new connections)
+    http_session = requests.Session()
 
     logger.info("=" * 70)
     logger.info("Odoo Hardware Service Starting")
@@ -426,14 +478,14 @@ def main():
         if scale_reader:
             logger.info("Scale initialized successfully")
         else:
-            logger.warning("Scale initialization failed, continuing without scale")
+            logger.warning("Scale initialization failed, will retry in background thread")
 
     logger.info("Service ready, starting polling loops...")
     logger.info("=" * 70)
 
     # Start scale reading thread if scale is enabled
     scale_thread = None
-    if scale_reader:
+    if config.get('scale', {}).get('enabled'):
         scale_thread = threading.Thread(
             target=scale_reading_loop,
             args=(config,),
@@ -462,6 +514,10 @@ def main():
             logger.info("Scale reader closed")
         except Exception as e:
             logger.error(f"Error closing scale reader: {e}")
+
+    if http_session:
+        http_session.close()
+        logger.info("HTTP session closed")
 
     logger.info("=" * 70)
     logger.info("Odoo Hardware Service Stopped")

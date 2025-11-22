@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+
+    <!-- Apply Weight Button for ActionpadWidget -->
+    <t t-name="pos_hardware.ApplyWeightButton" owl="1">
+        <div class="control-button" t-on-click="applyWeight">
+            <i class="fa fa-balance-scale"/>
+            <span>Apply Weight</span>
+        </div>
+    </t>
+
+</templates>

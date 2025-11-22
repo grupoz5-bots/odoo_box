@@ -3,13 +3,13 @@
     'name': 'POS Hardware Integration',
     'version': '18.0.1.0.5',
     'category': 'Point of Sale',
-    'summary': 'Multi-Station POS Hardware Management with PyWebDriver',
+    'summary': 'Multi-Station POS Hardware Management',
     'description': """
-POS Hardware Integration - PyWebDriver Multi-Station Solution
-==============================================================
+POS Hardware Integration - Multi-Station Solution
+==================================================
 
 A POSBox-alternative solution for managing receipt printers and weight scales
-across multiple POS stations using PyWebDriver.
+across multiple POS stations using a custom hardware service.
 
 Key Features:
 -------------
@@ -25,7 +25,7 @@ Key Features:
 
 Technical Stack:
 ----------------
-* PyWebDriver for station-side hardware control
+* Custom Python hardware service for station-side control
 * REST API for configuration and job management
 * Webhooks for real-time updates (weight, status, errors)
 * Base64-encoded ESC/POS commands for receipts
@@ -46,9 +46,7 @@ Technical Stack:
     ],
     'assets': {
         'point_of_sale._assets_pos': [
-            'pos_hardware/static/css/pos_hardware.css',
-            'pos_hardware/static/js/pos_hardware_client.js',
-            'pos_hardware/static/xml/pos_hardware.xml',
+            'pos_hardware/static/src/js/pos_hardware_client.js',
         ],
     },
     # 'external_dependencies': {

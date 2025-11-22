@@ -1,0 +1,26 @@
+[Unit]
+Description=Odoo POS Hardware Service (Printer + Scale)
+Documentation=https://github.com/your-repo/odoo-pos-hardware
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=odoo-hardware
+Group=odoo-hardware
+ExecStart=/usr/bin/python3 /usr/local/bin/odoo_hardware_service.py
+Environment="ODOO_HARDWARE_CONFIG=/etc/odoo-hardware-service/config.json"
+WorkingDirectory=/var/lib/odoo-hardware
+Restart=always
+RestartSec=10
+StartLimitInterval=200
+StartLimitBurst=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=odoo-hardware
+NoNewPrivileges=true
+PrivateTmp=true
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

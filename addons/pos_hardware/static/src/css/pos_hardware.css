@@ -1,6 +1,147 @@
 /* POS Hardware Integration Styles */
 
-/* Weight Popup */
+/* Scale Widget */
+.scale-widget {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    padding: 20px;
+    min-width: 250px;
+    z-index: 100;
+    transition: all 0.3s ease;
+}
+
+.scale-widget.scale-idle {
+    border: 2px solid #6c757d;
+}
+
+.scale-widget.scale-active {
+    border: 2px solid #28a745;
+    box-shadow: 0 4px 16px rgba(40, 167, 69, 0.3);
+}
+
+.scale-widget.scale-unstable {
+    border: 2px solid #ffc107;
+}
+
+.scale-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    color: #495057;
+}
+
+.scale-header i {
+    font-size: 1.2rem;
+}
+
+.scale-title {
+    font-weight: 600;
+    font-size: 1rem;
+}
+
+.scale-reading {
+    text-align: center;
+    margin-bottom: 15px;
+}
+
+.weight-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #212529;
+    display: block;
+    line-height: 1;
+}
+
+.weight-unit {
+    font-size: 1.2rem;
+    color: #6c757d;
+    margin-left: 5px;
+}
+
+.scale-status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 15px;
+    font-size: 0.9rem;
+}
+
+.scale-status i {
+    font-size: 1rem;
+}
+
+.scale-use-btn {
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-radius: 6px;
+    background-color: #667eea;
+    color: white;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.scale-use-btn:hover:not(:disabled) {
+    background-color: #5568d3;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);
+}
+
+.scale-use-btn:disabled {
+    background-color: #cccccc;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+/* Animations */
+@keyframes pulse-scale {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.05);
+    }
+}
+
+.scale-widget.scale-active .weight-value {
+    animation: pulse-scale 2s ease-in-out infinite;
+}
+
+.fa-spinner {
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .scale-widget {
+        bottom: 10px;
+        right: 10px;
+        min-width: 200px;
+        padding: 15px;
+    }
+    
+    .weight-value {
+        font-size: 2rem;
+    }
+}
+
+/* Legacy styles (kept for compatibility) */
 .weight-popup {
     min-width: 500px;
     max-width: 600px;
@@ -107,7 +248,6 @@
     background-color: #5a6268;
 }
 
-/* Device Status Widget */
 .device-status-widget {
     padding: 8px 15px;
     background-color: rgba(255, 255, 255, 0.95);
@@ -150,7 +290,6 @@
     box-shadow: 0 2px 4px rgba(0,0,0,0.2);
 }
 
-/* Status Icons */
 .status-icon-online {
     color: #28a745;
 }
@@ -165,52 +304,4 @@
 
 .status-icon-unknown {
     color: #6c757d;
-}
-
-/* Responsive adjustments */
-@media (max-width: 768px) {
-    .weight-popup {
-        min-width: 90vw;
-    }
-
-    .weight-popup .weight-value h1 {
-        font-size: 3rem;
-    }
-
-    .device-status-widget {
-        padding: 5px 10px;
-    }
-
-    .device-status-widget .station-info .badge {
-        font-size: 0.8rem;
-        padding: 4px 8px;
-    }
-}
-
-/* Animation for weight stability */
-@keyframes pulse-success {
-    0%, 100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.8;
-    }
-}
-
-.weight-popup .weight-status .text-success {
-    animation: pulse-success 2s ease-in-out infinite;
-}
-
-/* Loading spinner */
-.fa-spinner {
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
 }

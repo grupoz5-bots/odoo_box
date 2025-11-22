@@ -1,0 +1,23 @@
+{
+  "odoo_url": "http://localhost:8069",
+  "database": "test1",
+  "station_id": 1,
+  "poll_interval": 5,
+  "printer": {
+    "type": "usb",
+    "vendor_id": "0x1fc9",
+    "product_id": "0x2014"
+  },
+  "scale": {
+    "enabled": true,
+    "type": "serial",
+    "port": "/dev/ttyUSB1",
+    "baudrate": 9600,
+    "protocol": "ascii_generic",
+    "timeout": 1.0,
+    "read_interval": 0.5,
+    "webhook_on_change": true,
+    "change_threshold": 0.01
+  },
+  "log_level": "DEBUG"
+}

@@ -90,6 +90,7 @@ class PosHardwareStation(models.Model):
         string='Bound Session',
         help='Currently active POS session bound to this station (prevents cross-station transactions)',
         ondelete='set null',
+        domain="[('state', 'in', ['opened', 'opening_control'])]",
     )
 
     # Additional Information

@@ -165,10 +165,32 @@ class SerialScaleReader(ScaleReader):
             return None
 
         try:
-            # Read line from scale
-            line = self.serial.readline()
-            if not line:
+            # Read raw bytes directly, get the latest complete line
+            # Read all available data
+            data = b''
+            while True:
+                chunk = self.serial.read(self.serial.in_waiting or 1)
+                if not chunk:
+                    break
+                data += chunk
+                # Stop when we have at least one complete line
+                if b'\n' in data or b'\r' in data:
+                    # Keep reading briefly to get more recent data
+                    time.sleep(0.05)
+                    more = self.serial.read(self.serial.in_waiting)
+                    if more:
+                        data += more
+                    break
+
+            if not data:
                 return None
+
+            # Split and get the last complete line
+            lines = data.replace(b'\r\n', b'\n').replace(b'\r', b'\n').split(b'\n')
+            lines = [l.strip() for l in lines if l.strip()]
+            if not lines:
+                return None
+            line = lines[-1]  # Last (most recent) reading
 
             # Parse based on protocol
             if self.protocol == ScaleProtocol.TOLEDO_8217:
