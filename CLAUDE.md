@@ -105,8 +105,10 @@ odoo_box/
 │   └── config.example.json           # Example station config
 ├── systemd/
 │   └── odoo-hardware-service.service # Systemd unit file
-├── scripts/                          # Utility scripts
-│   └── test_scale.py
+├── scripts/                          # Installation & utility scripts
+│   ├── install_station_enhanced.sh   # Linux/WSL2 installer with scale support
+│   ├── install_station.ps1           # Windows installer (PowerShell)
+│   └── test_scale.py                 # Scale testing utility
 ├── docker-compose.yml
 ├── PLANNING.md
 ├── TASK.md
@@ -154,11 +156,19 @@ odoo_box/
 
 ### Prerequisites
 
+**Linux/WSL2:**
 - Ubuntu 20.04+ or Debian 11+
 - Docker and Docker Compose
 - Python 3.10+
 - USB ESC/POS printer
 - Serial scale on `/dev/ttyUSB*`
+
+**Windows:**
+- Windows 10/11
+- Python 3.10+ (with pip)
+- USB ESC/POS printer
+- Serial scale on COM ports
+- Administrator privileges
 
 ### Step 1: Deploy Odoo Server
 
@@ -187,6 +197,37 @@ docker restart odoo_app
 
 ### Step 3: Prepare Station Machine
 
+**For Linux/WSL2 - Automated Installation:**
+```bash
+# Run the enhanced installation script with interactive prompts
+cd odoo_box/scripts
+sudo bash install_station_enhanced.sh
+
+# Or with parameters:
+sudo bash install_station_enhanced.sh \
+  --odoo-url http://192.168.1.50:8069 \
+  --station-id 2 \
+  --enable-scale \
+  --scale-type serial \
+  --scale-port /dev/ttyUSB1
+```
+
+**For Windows - Automated Installation:**
+```powershell
+# Open PowerShell as Administrator
+cd odoo_box\scripts
+.\install_station.ps1
+
+# Or with parameters:
+.\install_station.ps1 `
+  -OdooUrl "http://192.168.1.50:8069" `
+  -StationId 2 `
+  -EnableScale `
+  -ScaleType serial `
+  -ScalePort COM3
+```
+
+**For Linux - Manual Installation:**
 ```bash
 # Create service user
 sudo useradd -r -s /bin/false -G dialout,plugdev odoo-hardware

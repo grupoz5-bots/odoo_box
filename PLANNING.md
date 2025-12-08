@@ -368,10 +368,12 @@ Cross-station prevention:
 **Pending:**
 - ⏳ POS JavaScript integration (weight modal, device status)
 - ⏳ Cross-station validation implementation in Odoo (architecture ready)
-- ⏳ Windows installation script (`install_station.ps1`)
 - ⏳ Webhook retry queue with exponential backoff (moved to Phase 3)
 - ⏳ Status monitoring dashboard (moved to Phase 3)
 - ⏳ Physical hardware testing (3nStar printers, Toledo scales)
+
+**Complete:**
+- ✅ Windows installation script (`install_station.ps1`) - PowerShell version with NSSM service manager support
 
 **Deliverable:** ✅ Core infrastructure ready for 2-5 stations with printer + scale support. Documentation complete. POS UI integration pending.
 
@@ -629,7 +631,7 @@ Cross-station prevention:
 | No scale validation | Hardware handles min/max | Reduces complexity | ✅ Keep in station, not Odoo |
 | FIFO queue only | No job priority override | Simplifies implementation | ✅ Works for current needs |
 | Single session per station | Prevents multi-station txn | Enforces business logic | ✅ Backend ready, UI pending |
-| Linux/WSL2 only | Windows native pending | Phase 1 focus | ⏳ Windows script in Phase 2 |
+| Linux/WSL2 only | Windows native pending | Phase 1 focus | ✅ Windows script complete (Phase 2) |
 | No offline queue | Service requires Odoo connection | Simplifies implementation | ⏳ Add local queue in Phase 3 |
 
 ---
