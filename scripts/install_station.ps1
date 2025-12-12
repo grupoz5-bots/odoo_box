@@ -38,6 +38,20 @@
 .NOTES
     Version: 1.0.0
     Requires: Windows 10/11, Python 3.10+, Administrator privileges
+
+    IMPORTANT - Execution Policy:
+    If you get "script execution is disabled" error, run one of these:
+
+    Option 1 (Bypass for this session):
+        Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+        .\install_station.ps1
+
+    Option 2 (Enable for current user):
+        Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+        .\install_station.ps1
+
+    Option 3 (One-time bypass):
+        powershell.exe -ExecutionPolicy Bypass -File .\install_station.ps1
 #>
 
 param(
