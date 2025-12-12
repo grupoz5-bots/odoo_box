@@ -214,6 +214,14 @@ sudo bash install_station_enhanced.sh \
 
 **For Windows - Automated Installation:**
 ```powershell
+# IMPORTANT: Enable script execution first (choose one):
+# Option 1 (Bypass for this session):
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+# Option 2 (One-time bypass):
+powershell.exe -ExecutionPolicy Bypass -File .\install_station.ps1
+
+# Then run the installer:
 # Open PowerShell as Administrator
 cd odoo_box\scripts
 .\install_station.ps1
@@ -226,6 +234,8 @@ cd odoo_box\scripts
   -ScaleType serial `
   -ScalePort COM3
 ```
+
+**Note:** If you get "script execution is disabled" error, see [scripts/README.md](scripts/README.md) for detailed solutions.
 
 **For Linux - Manual Installation:**
 ```bash
